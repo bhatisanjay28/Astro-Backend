@@ -11,14 +11,18 @@
  * Purge (?purge=true) is the permanent delete: super_admin only, Trash-only,
  * audited with the full pre-image (the audit row IS the backup).
  */
+import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import type { AppEnvWithAdmin } from "../../../env";
 import { writeAudit } from "../../../lib/audit";
+import { pingFrontendDeployHook } from "../../../lib/deploy-hook";
 import {
   canTransition,
+  isHindiPublishBlocked,
   type PostStatus,
   readingMinutes,
   slugify,
+  slugifyUnicode,
   validatePostInput,
 } from "../../../lib/posts";
 import { roleCan } from "../../../lib/rbac";
@@ -30,19 +34,36 @@ export const adminPostsRoute = new Hono<Env>();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Due scheduled drafts → published. Runs before reads; failure is non-fatal. */
+/**
+ * Due scheduled drafts → published. Runs before reads; failure is non-fatal.
+ * Fetch-then-patch instead of a blind in-place PATCH so EMPTY-BODY drafts are
+ * skipped — in ANY language (mirrors the bulk content_required guard): a
+ * scheduled-but-never-written article (HI twins ship as empty drafts) must
+ * not be promoted to published (owner brief — publish guard). Eligible rows
+ * still keep their scheduled publish_at on promotion.
+ */
 async function sweepDueDrafts(creds: SupabaseCreds): Promise<void> {
   const now = new Date().toISOString();
   try {
-    await rest(
+    const due = await rest(
       creds,
-      `blog_posts?status=eq.draft&publish_at=lte.${encodeURIComponent(now)}&deleted_at=is.null`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ status: "published" }),
-      },
+      `blog_posts?status=eq.draft&publish_at=lte.${encodeURIComponent(now)}&deleted_at=is.null&select=id,lang,content_md&limit=100`,
     );
+    if (!due.ok) return;
+    const rows = (await due.json()) as Array<{
+      id: string;
+      lang: string;
+      content_md: string | null;
+    }>;
+    const eligible = rows
+      .filter((r) => typeof r.content_md === "string" && r.content_md.trim() !== "")
+      .map((r) => r.id);
+    if (eligible.length === 0) return;
+    await rest(creds, `blog_posts?id=in.(${eligible.join(",")})`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ status: "published" }),
+    });
   } catch {
     // non-fatal: sweep retries on the next listing
   }
@@ -50,7 +71,8 @@ async function sweepDueDrafts(creds: SupabaseCreds): Promise<void> {
 
 const COLUMNS =
   "id,slug,title,excerpt,content_md,status,publish_at,category_id,featured_image_url,alt_text," +
-  "seo_title,seo_description,canonical_url,og_image_url,reading_minutes,author_id,lang,created_at,updated_at";
+  "seo_title,seo_description,canonical_url,og_image_url,reading_minutes,author_id,lang," +
+  "author_name,intro_md,is_featured,reading_minutes_override,translation_group_id,created_at,updated_at";
 
 /**
  * Manual joins for category/author names — NOT PostgREST embeds: author_id is
@@ -307,7 +329,7 @@ adminPostsRoute.post("/admin/posts/bulk", async (c) => {
 
   const pre = await rest(
     creds,
-    `blog_posts?id=in.(${ids.join(",")})&deleted_at=is.null&select=id,status,slug,title`,
+    `blog_posts?id=in.(${ids.join(",")})&deleted_at=is.null&select=id,status,slug,title,lang,content_md`,
   );
   if (!pre.ok) {
     return c.json({ error: { code: "internal_error", message: "Bulk pre-read failed" } }, 500);
@@ -317,6 +339,8 @@ adminPostsRoute.post("/admin/posts/bulk", async (c) => {
     status: PostStatus;
     slug: string;
     title: string;
+    lang: string;
+    content_md: string | null;
   }>;
   const byId = new Map(rows.map((r) => [r.id, r]));
   const missing = ids.filter((id) => !byId.has(id));
@@ -366,6 +390,19 @@ adminPostsRoute.post("/admin/posts/bulk", async (c) => {
         });
         continue;
       }
+      // publish guard (bilingual redesign): empty-body posts never go live —
+      // HI empty bodies get the dedicated hindi_body_required marker.
+      if (target === "published" && (!row.content_md || row.content_md.trim() === "")) {
+        results.push({
+          id,
+          ok: false,
+          error:
+            row.lang === "hi"
+              ? "hindi_body_required: Hindi posts need content before publishing"
+              : "content_required: posts need content before publishing",
+        });
+        continue;
+      }
       const patch: Record<string, unknown> = { status: target, updated_at: now };
       if (target === "published" && row.status !== "published") patch.publish_at = now;
       // unpublish must not leave a schedule behind — the sweep would
@@ -390,6 +427,8 @@ adminPostsRoute.post("/admin/posts/bulk", async (c) => {
       results.push({ id, ok: true });
     }
   }
+  // static blog pages re-bake on any bulk status change
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
   return c.json({ data: { results } });
 });
 
@@ -442,6 +481,7 @@ adminPostsRoute.post("/admin/posts/:id/restore", async (c) => {
     entity_id: id,
     details: { slug: row.slug, publish_at_cleared: publishAtPast },
   });
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
   return c.json({
     data: { id, restored: true, status: "draft", publish_at_cleared: publishAtPast },
   });
@@ -455,9 +495,13 @@ adminPostsRoute.post("/admin/posts", async (c) => {
   if (!check.ok) return badRequest(c, check.errors);
   const f = check.fields;
 
-  // slug: explicit > derived from title > timestamp fallback (e.g. Devanagari
-  // titles strip to nothing in slugify).
-  let desiredSlug = (f.slug as string | undefined) ?? slugify((f.title as string) ?? "");
+  // slug: explicit > derived from title (unicode-aware for HI editions) >
+  // timestamp fallback (e.g. Latin-only strips of Devanagari titles).
+  let desiredSlug =
+    (f.slug as string | undefined) ??
+    (f.lang === "hi"
+      ? slugifyUnicode((f.title as string) ?? "")
+      : slugify((f.title as string) ?? ""));
   if (!desiredSlug) {
     desiredSlug = `post-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random()
       .toString(36)
@@ -493,7 +537,19 @@ adminPostsRoute.post("/admin/posts", async (c) => {
     seo_description: f.seo_description ?? null,
     canonical_url: f.canonical_url ?? null,
     og_image_url: f.og_image_url ?? null,
-    reading_minutes: readingMinutes(f.content_md as string),
+    // bilingual redesign fields (0021): editorial byline, intro, featured
+    // flag, manual reading-time override, EN↔HI pairing group
+    author_name: (f.author_name as string | null) ?? null,
+    intro_md: (f.intro_md as string | null) ?? null,
+    is_featured: (f.is_featured as boolean | undefined) ?? false,
+    reading_minutes_override: (f.reading_minutes_override as number | null | undefined) ?? null,
+    ...(f.translation_group_id !== undefined
+      ? { translation_group_id: f.translation_group_id }
+      : {}),
+    reading_minutes:
+      typeof f.content_md === "string" && f.content_md.trim().length > 0
+        ? readingMinutes(f.content_md)
+        : null, // empty draft body → null (auto-computed once content exists)
     author_id: c.get("admin").userId,
   };
 
@@ -533,6 +589,8 @@ adminPostsRoute.post("/admin/posts", async (c) => {
       ...(Array.isArray(f.tags) ? { tags: f.tags.length } : {}),
     },
   });
+  // static blog pages re-bake on publish-affecting writes
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
   return c.json({ data: { ...created } }, 201);
 });
 
@@ -556,25 +614,57 @@ adminPostsRoute.get("/admin/posts/:id", async (c) => {
     const rows2 = await rest(creds, `blog_tags?id=in.(${tagIds.join(",")})&select=slug`);
     tags = rows2.ok ? ((await rows2.json()) as Array<{ slug: string }>).map((r) => r.slug) : [];
   }
-  return c.json({ data: { ...rows[0], tags } });
+  // Sibling edition (bilingual redesign): the editor's translation panel
+  // links the EN↔HI pair through this — null when the post is unpaired or
+  // the sibling lookup fails (degrade to "no sibling", never 500).
+  let sibling: { id: string; slug: string; lang: string | null; status: string } | null = null;
+  const first = rows[0];
+  const groupId =
+    typeof first?.translation_group_id === "string" ? (first.translation_group_id as string) : null;
+  if (groupId) {
+    const sibRes = await rest(
+      creds,
+      `blog_posts?translation_group_id=eq.${encodeURIComponent(groupId)}&id=neq.${encodeURIComponent(id)}&deleted_at=is.null&select=id,slug,lang,status&limit=1`,
+    );
+    if (sibRes.ok) {
+      const sib = (
+        (await sibRes.json()) as Array<{
+          id: string;
+          slug: string;
+          lang: string | null;
+          status: string;
+        }>
+      )[0];
+      if (sib) sibling = sib;
+    }
+  }
+  return c.json({ data: { ...rows[0], tags, sibling } });
 });
 
 adminPostsRoute.put("/admin/posts/:id", async (c) => {
   const creds = supabaseCreds(c);
   if (!creds) return credsMissing(c);
   const id = c.req.param("id");
+  // content_md pre-read: the HI publish guard merges the EXISTING body with
+  // the incoming fields (a status flip with no content_md in the payload
+  // must still see the stored body).
   const existingRes = await rest(
     creds,
-    `blog_posts?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&select=status,slug&limit=1`,
+    `blog_posts?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&select=status,slug,lang,content_md&limit=1`,
   );
   const existing = existingRes.ok
-    ? ((await existingRes.json()) as Array<{ status: PostStatus; slug: string }>)
+    ? ((await existingRes.json()) as Array<{
+        status: PostStatus;
+        slug: string;
+        lang: string | null;
+        content_md: string | null;
+      }>)
     : [];
   const prev = existing[0];
   if (!prev) return notFound(c);
 
   const input = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-  const check = validatePostInput(input, "update");
+  const check = validatePostInput(input, "update", { currentStatus: prev.status });
   if (!check.ok) return badRequest(c, check.errors);
   const f = check.fields;
 
@@ -584,6 +674,39 @@ adminPostsRoute.put("/admin/posts/:id", async (c) => {
         error: {
           code: "validation_error",
           message: `status transition ${prev.status} → ${f.status} is not allowed`,
+        },
+      },
+      400,
+    );
+  }
+
+  // HI publish guard (bilingual redesign): effective lang × status × body.
+  const effLang = (f.lang as string | undefined) ?? prev.lang;
+  const effContent = f.content_md !== undefined ? (f.content_md as string) : prev.content_md;
+  const effStatus = (f.status as PostStatus | undefined) ?? prev.status;
+  if (isHindiPublishBlocked(effLang, effStatus, effContent)) {
+    return c.json(
+      {
+        error: {
+          code: "hindi_body_required",
+          message: "Add Hindi content before publishing this article",
+        },
+      },
+      422,
+    );
+  }
+
+  // Publish guard for every language (review [R-P1-3]): the bulk endpoint
+  // already requires content before publishing; mirror it here so a
+  // status-only PUT (the list page's Publish button) cannot promote an
+  // empty-body post either — e.g. an EN twin created via create-translation.
+  // HI empty bodies return the dedicated 422 above.
+  if (effStatus === "published" && (typeof effContent !== "string" || effContent.trim() === "")) {
+    return c.json(
+      {
+        error: {
+          code: "content_required",
+          message: "posts need content before publishing",
         },
       },
       400,
@@ -653,6 +776,8 @@ adminPostsRoute.put("/admin/posts/:id", async (c) => {
       ...(Array.isArray(f.tags) ? { tags: f.tags.length } : {}),
     },
   });
+  // static blog pages re-bake on publish-affecting writes
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
   return c.json({ data: updatedRows[0] ?? {} });
 });
 
@@ -729,6 +854,7 @@ adminPostsRoute.delete("/admin/posts/:id", async (c) => {
     }
     const gone = (await del.json()) as unknown[];
     if (gone.length === 0) return notFound(c); // idempotent repeat
+    await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
     return c.json({ data: { id, purged: true } });
   }
 
@@ -752,5 +878,126 @@ adminPostsRoute.delete("/admin/posts/:id", async (c) => {
     entity: "blog_posts",
     entity_id: id,
   });
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
   return c.json({ data: { id, deleted: true } });
+});
+
+/**
+ * Bilingual redesign — create the sibling-language draft of a post (EN→HI or
+ * HI→EN). Inherits image/category/author/date per the owner brief; the body
+ * stays EMPTY and status stays DRAFT — the owner writes the translation in
+ * the admin editor, and the publish guard blocks an empty-body go-live.
+ * 409 when the sibling already exists.
+ */
+adminPostsRoute.post("/admin/posts/:id/create-translation", async (c) => {
+  const creds = supabaseCreds(c);
+  if (!creds) return credsMissing(c);
+  const id = c.req.param("id");
+  const srcRes = await rest(
+    creds,
+    `blog_posts?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&select=id,slug,title,lang,publish_at,category_id,featured_image_url,alt_text,author_name,excerpt,seo_title,seo_description,translation_group_id&limit=1`,
+  );
+  if (!srcRes.ok) {
+    return c.json({ error: { code: "internal_error", message: "Translation lookup failed" } }, 500);
+  }
+  const srcRows = (await srcRes.json()) as Array<Record<string, unknown>>;
+  const src = srcRows[0];
+  if (!src) return notFound(c);
+
+  const targetLang = src.lang === "hi" ? "en" : "hi";
+  const groupId = (src.translation_group_id as string | null) ?? randomUUID();
+
+  const sibRes = await rest(
+    creds,
+    `blog_posts?translation_group_id=eq.${groupId}&lang=neq.${src.lang}&deleted_at=is.null&select=id,slug&limit=1`,
+  );
+  if (sibRes.ok) {
+    const sib = ((await sibRes.json()) as Array<{ id: string; slug: string }>)[0];
+    if (sib) {
+      return c.json(
+        {
+          error: {
+            code: "conflict",
+            message: "the sibling-language version already exists",
+            sibling: sib,
+          },
+        },
+        409,
+      );
+    }
+  }
+
+  const title = (src.title as string) ?? "";
+  const desired = targetLang === "hi" ? slugifyUnicode(title) : slugify(title);
+  const fallbackSlug = `post-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+  const slug = await uniqueSlug(creds, desired || fallbackSlug);
+
+  const row = {
+    slug,
+    title,
+    content_md: "",
+    lang: targetLang,
+    status: "draft",
+    // No inherited publish_at (review [R-P1-2]): the source's date is usually
+    // in the past, which would make this empty draft immediately "due" — the
+    // sweep would auto-publish it the moment a body is written. Same reasoning
+    // as the restore path clearing a past publish_at. The owner sets the date
+    // when they publish the translation.
+    publish_at: null,
+    category_id: src.category_id ?? null,
+    featured_image_url: src.featured_image_url ?? null,
+    alt_text: src.alt_text ?? null,
+    author_name: src.author_name ?? null,
+    excerpt: src.excerpt ?? null,
+    translation_group_id: groupId,
+    reading_minutes: null,
+    author_id: c.get("admin").userId,
+  };
+  const ins = await rest(creds, "blog_posts", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(row),
+  });
+  if (!ins.ok) {
+    return c.json(
+      { error: { code: "internal_error", message: `Translation create failed: ${ins.status}` } },
+      500,
+    );
+  }
+  const createdRows = (await ins.json()) as Array<Record<string, unknown>>;
+  const created = createdRows[0];
+  if (!created) {
+    return c.json(
+      { error: { code: "internal_error", message: "Translation create returned no row" } },
+      500,
+    );
+  }
+
+  // legacy posts have no group yet — the source joins the pair
+  if (!src.translation_group_id) {
+    await rest(creds, `blog_posts?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ translation_group_id: groupId }),
+    });
+  }
+
+  const admin = c.get("admin");
+  await writeAudit(creds, {
+    actor: admin.userId,
+    action: "blog_posts.create_translation",
+    entity: "blog_posts",
+    entity_id: created.id as string,
+    details: {
+      source_id: id,
+      source_slug: src.slug,
+      target_lang: targetLang,
+      slug,
+      translation_group_id: groupId,
+    },
+  });
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "blog_save" });
+  return c.json({ data: { ...created, source_id: id } }, 201);
 });

@@ -10,6 +10,7 @@ import app from "../src/app";
 const BINDINGS = {
   SUPABASE_URL: "https://fake-project.supabase.co",
   SUPABASE_SERVICE_ROLE_KEY: "test-service-key",
+  RATE_LIMIT_DISABLED: "1",
 };
 
 const originalFetch = globalThis.fetch;

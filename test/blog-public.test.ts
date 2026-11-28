@@ -205,3 +205,135 @@ describe("GET /api/v1/blog/categories + /tags", () => {
     expect(body.data.tags[0]?.slug).toBe("vedic");
   });
 });
+
+describe("bilingual redesign — public API", () => {
+  it("listing accepts a lang filter and returns the EFFECTIVE reading minutes", async () => {
+    let seen = "";
+    mockSupabase((url) => {
+      if (url.includes("/rest/v1/blog_posts?")) {
+        seen = url;
+        return json(
+          [
+            {
+              ...POST_ROW,
+              lang: "hi",
+              author_name: "पंडित रमेश",
+              reading_minutes: 4,
+              reading_minutes_override: 7,
+            },
+          ],
+          200,
+          { "content-range": "0-0/1" },
+        );
+      }
+      return json([]);
+    });
+    const res = await app.request("/api/v1/blog/posts?lang=hi", {}, BINDINGS);
+    expect(res.status).toBe(200);
+    expect(seen).toContain("lang=eq.hi");
+    const body = (await res.json()) as { data: { posts: Array<Record<string, unknown>> } };
+    expect(body.data.posts[0]?.reading_minutes).toBe(7); // override wins
+    expect(body.data.posts[0]?.reading_minutes_override).toBeUndefined(); // raw value not exposed
+    expect(body.data.posts[0]?.author_name).toBe("पंडित रमेश");
+    expect(body.data.posts[0]?.lang).toBe("hi");
+  });
+
+  it("detail: author_name exposed, override wins, published sibling translations returned", async () => {
+    mockSupabase((url) => {
+      if (url.includes("blog_posts?slug=eq.hello-world&status=eq.published")) {
+        return json([
+          {
+            ...POST_ROW,
+            content_md: "# Hi",
+            intro_md: "Lead text",
+            lang: "en",
+            author_name: "Pandit Ramesh",
+            reading_minutes: 4,
+            reading_minutes_override: 9,
+            translation_group_id: "group-1",
+          },
+        ]);
+      }
+      if (url.includes("blog_categories?id=eq.cat-1")) {
+        return json([{ slug: "guides", name: "Guides", name_hi: "गाइड", slug_hi: "गाइड" }]);
+      }
+      if (url.includes("translation_group_id=eq.group-1")) {
+        return json([{ slug: "नमस्ते-दुनिया", lang: "hi" }]);
+      }
+      if (url.includes("post_tags?post_id=eq.post-1")) return json([]);
+      if (url.includes("slug=neq.hello-world")) return json([]);
+      return json([]);
+    });
+    const res = await app.request("/api/v1/blog/posts/hello-world", {}, BINDINGS);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: Record<string, unknown> };
+    expect(body.data.reading_minutes).toBe(9);
+    expect(body.data.reading_minutes_override).toBeUndefined();
+    expect(body.data.intro_md).toBe("Lead text");
+    expect((body.data.author as { name: string }).name).toBe("Pandit Ramesh");
+    expect(body.data.translations).toEqual([{ slug: "नमस्ते-दुनिया", lang: "hi" }]);
+    expect((body.data.category as Record<string, unknown>).slug_hi).toBe("गाइड");
+  });
+
+  it("detail: translations empty for legacy posts (no group)", async () => {
+    mockSupabase((url) => {
+      if (url.includes("blog_posts?slug=eq.hello-world&status=eq.published")) {
+        return json([{ ...POST_ROW, content_md: "# Hi" }]);
+      }
+      if (url.includes("post_tags?post_id=eq.post-1")) return json([]);
+      return json([]);
+    });
+    const res = await app.request("/api/v1/blog/posts/hello-world", {}, BINDINGS);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { translations: unknown[] } };
+    expect(body.data.translations).toEqual([]);
+  });
+
+  it("detail: related posts are scoped to the article's language", async () => {
+    let relSeen = "";
+    mockSupabase((url) => {
+      if (url.includes("blog_posts?slug=eq.hello-world&status=eq.published")) {
+        return json([{ ...POST_ROW, content_md: "# Hi", lang: "hi" }]);
+      }
+      if (url.includes("post_tags?post_id=eq.post-1")) return json([]);
+      if (url.includes("slug=neq.hello-world")) {
+        relSeen = url;
+        return json([]);
+      }
+      return json([]);
+    });
+    const res = await app.request("/api/v1/blog/posts/hello-world", {}, BINDINGS);
+    expect(res.status).toBe(200);
+    expect(relSeen).toContain("lang=eq.hi");
+  });
+
+  it("categories: active + display-ordered with bilingual fields", async () => {
+    let seen = "";
+    mockSupabase((url) => {
+      if (url.includes("/rest/v1/blog_categories")) {
+        seen = url;
+        return json([
+          {
+            slug: "vedic-astrology-basics",
+            name: "Vedic Astrology Basics",
+            name_hi: "वैदिक ज्योतिष की मूल बातें",
+            slug_hi: "वैदिक-ज्योतिष-की-मूल-बातें",
+            icon: "menu_book",
+            description: "Foundations",
+            display_order: 1,
+            is_active: true,
+          },
+        ]);
+      }
+      return json([]);
+    });
+    const res = await app.request("/api/v1/blog/categories", {}, BINDINGS);
+    expect(res.status).toBe(200);
+    expect(decodeURIComponent(seen)).toContain("is_active=eq.true");
+    expect(seen).toContain("order=display_order.asc");
+    const body = (await res.json()) as { data: { categories: Array<Record<string, unknown>> } };
+    expect(body.data.categories[0]?.slug_hi).toBe("वैदिक-ज्योतिष-की-मूल-बातें");
+    expect(body.data.categories[0]?.icon).toBe("menu_book");
+    expect(body.data.categories[0]?.name_hi).toBe("वैदिक ज्योतिष की मूल बातें");
+  });
+});

@@ -491,3 +491,120 @@ describe("POST /api/v1/admin/tags/merge", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("bilingual redesign — category bilingual fields", () => {
+  it("POST accepts slug_hi/icon/is_active and persists them", async () => {
+    let row: Record<string, unknown> | undefined;
+    const { wrapped } = auditCapturer((url, init) => {
+      if (url.includes("/rest/v1/blog_categories") && init?.method === "POST") {
+        row = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return json([{ id: CAT_ID, slug: "numerology", name: "Numerology" }], 201);
+      }
+      return identityAs("admin")(url);
+    });
+    mockSupabase(wrapped);
+    const res = await app.request(
+      "/api/v1/admin/categories",
+      jsonReq("/categories", "POST", {
+        name: "Numerology",
+        slug: "numerology",
+        slug_hi: "अंक-ज्योतिष",
+        icon: "pin",
+        is_active: false,
+      }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(201);
+    expect(row?.slug_hi).toBe("अंक-ज्योतिष");
+    expect(row?.icon).toBe("pin");
+    expect(row?.is_active).toBe(false);
+  });
+
+  it("POST rejects a malformed slug_hi", async () => {
+    mockSupabase(identityAs("admin"));
+    const res = await app.request(
+      "/api/v1/admin/categories",
+      jsonReq("/categories", "POST", { name: "X", slug_hi: "has spaces!" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { details: Array<{ field: string }> } };
+    expect(body.error.details.some((d) => d.field === "slug_hi")).toBe(true);
+  });
+
+  it("PUT updates slug_hi/icon/is_active; slug_hi collision 409s", async () => {
+    mockSupabase((url, init) => {
+      if (
+        url.includes("/rest/v1/blog_categories?id=eq.") &&
+        url.includes("select=") &&
+        !init?.method
+      ) {
+        return json([
+          {
+            id: CAT_ID,
+            slug: "numerology",
+            name: "Numerology",
+            name_hi: null,
+            slug_hi: "अंक-ज्योतिष",
+            description: null,
+            display_order: 15,
+          },
+        ]);
+      }
+      if (url.includes("blog_categories?slug_hi=eq.") && url.includes("id=neq."))
+        return json([{ id: "other" }]);
+      return identityAs("admin")(url);
+    });
+    const res = await app.request(
+      `/api/v1/admin/categories/${CAT_ID}`,
+      jsonReq(`/categories/${CAT_ID}`, "PUT", { slug_hi: "अंक-ज्योतिष-दो" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("conflict");
+    expect(body.error.message).toContain("Hindi slug");
+  });
+
+  it("PUT persists the bilingual patch and audits it", async () => {
+    let patch: Record<string, unknown> | undefined;
+    const { wrapped } = auditCapturer((url, init) => {
+      if (
+        url.includes("/rest/v1/blog_categories?id=eq.") &&
+        url.includes("select=") &&
+        !init?.method
+      ) {
+        return json([
+          {
+            id: CAT_ID,
+            slug: "numerology",
+            name: "Numerology",
+            name_hi: null,
+            slug_hi: null,
+            description: null,
+            display_order: 15,
+          },
+        ]);
+      }
+      if (url.includes("blog_categories?id=eq.") && init?.method === "PATCH") {
+        patch = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return json([{ id: CAT_ID }]);
+      }
+      return identityAs("admin")(url);
+    });
+    mockSupabase(wrapped);
+    const res = await app.request(
+      `/api/v1/admin/categories/${CAT_ID}`,
+      jsonReq(`/categories/${CAT_ID}`, "PUT", {
+        slug_hi: "अंक-ज्योतिष",
+        icon: "pin",
+        is_active: false,
+      }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(200);
+    expect(patch?.slug_hi).toBe("अंक-ज्योतिष");
+    expect(patch?.icon).toBe("pin");
+    expect(patch?.is_active).toBe(false);
+  });
+});

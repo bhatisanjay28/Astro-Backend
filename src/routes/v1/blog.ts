@@ -5,9 +5,9 @@
  * (D12). Markdown sanitisation happens at render time in the frontend
  * (D13) — the API returns the stored markdown verbatim.
  *
- * Author display: blog_posts.author_id has no FK to a public profile table,
- * so the API never leaks admin identities; the frontend renders the
- * editorial byline "Team Vyotish" (swap to a real author field later).
+ * Author display: the editorial byline is blog_posts.author_name (0021,
+ * set in the admin editor); rows without one render as "Team Vyotish".
+ * blog_posts.author_id (the admin actor) is NEVER exposed publicly.
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
@@ -17,9 +17,20 @@ type Env = AppEnv;
 
 export const blogRoute = new Hono<Env>();
 
-/** Columns safe for public listing cards (no content_md — heavy + not needed). */
+/** Columns safe for public listing cards (no content_md — heavy + not needed).
+ * translation_group_id lets the static build pair EN↔HI alternates (sitemap). */
 const LIST_COLUMNS =
-  "id,slug,title,excerpt,featured_image_url,alt_text,publish_at,reading_minutes,category_id,created_at";
+  "id,slug,title,excerpt,featured_image_url,alt_text,publish_at,reading_minutes," +
+  "reading_minutes_override,lang,author_name,is_featured,translation_group_id," +
+  "category_id,created_at";
+
+/** Effective reading time: the manual override wins, else the computed value. */
+function effectiveReadingMinutes(row: {
+  reading_minutes: number | null;
+  reading_minutes_override?: number | null;
+}): number | null {
+  return row.reading_minutes_override ?? row.reading_minutes;
+}
 
 function credsMissing(c: any) {
   return c.json(
@@ -60,6 +71,9 @@ blogRoute.get("/blog/posts", async (c) => {
     offset: String((page - 1) * perPage),
   });
 
+  // edition language filter (bilingual redesign): hi pages request lang=hi
+  if (q.lang === "en" || q.lang === "hi") params.set("lang", `eq.${q.lang}`);
+
   if (q.q) {
     // search across title + excerpt
     const needle = encodeURIComponent(q.q.replace(/[(),*]/g, " ").trim());
@@ -93,8 +107,13 @@ blogRoute.get("/blog/posts", async (c) => {
   if (!listing.ok) {
     return c.json({ error: { code: "internal_error", message: "Blog listing failed" } }, 500);
   }
+  // expose the EFFECTIVE reading time only (override ?? computed)
+  const posts = listing.rows.map((row) => {
+    const { reading_minutes_override, ...card } = row as Record<string, unknown>;
+    return { ...card, reading_minutes: effectiveReadingMinutes(row as never) };
+  });
   return c.json({
-    data: { posts: listing.rows },
+    data: { posts },
     meta: { page, per_page: perPage, total: listing.total },
   });
 });
@@ -107,7 +126,8 @@ blogRoute.get("/blog/posts/:slug", async (c) => {
   const res = await rest(
     creds,
     `blog_posts?slug=eq.${encodeURIComponent(slug)}&status=eq.published&deleted_at=is.null&select=` +
-      "id,slug,title,content_md,excerpt,featured_image_url,alt_text,publish_at,reading_minutes," +
+      "id,slug,title,content_md,intro_md,excerpt,featured_image_url,alt_text,publish_at,reading_minutes," +
+      "reading_minutes_override,lang,author_name,is_featured,translation_group_id," +
       "seo_title,seo_description,canonical_url,og_image_url,category_id,created_at,updated_at&limit=1",
   );
   if (!res.ok) {
@@ -118,20 +138,46 @@ blogRoute.get("/blog/posts/:slug", async (c) => {
   if (!post) {
     return c.json({ error: { code: "not_found", message: "Post not found" } }, 404);
   }
+  const { reading_minutes_override, ...article } = post;
+  article.reading_minutes = effectiveReadingMinutes(
+    post as unknown as { reading_minutes: number | null; reading_minutes_override?: number | null },
+  );
 
-  // taxonomy in parallel: category row + tag slugs (2-step via post_tags)
-  let category: { slug: string; name: string } | null = null;
+  // taxonomy in parallel: category row + tag slugs (2-step via post_tags) +
+  // published sibling translations (the language switcher's targets)
+  let category: {
+    slug: string;
+    name: string;
+    name_hi: string | null;
+    slug_hi: string | null;
+  } | null = null;
   const tags: Array<{ slug: string; name: string }> = [];
+  let translations: Array<{ lang: string; slug: string }> = [];
   const catId = post.category_id as string | null;
-  const [catRes, linkRes] = await Promise.all([
+  const groupId = post.translation_group_id as string | null;
+  const [catRes, linkRes, transRes] = await Promise.all([
     catId
-      ? rest(creds, `blog_categories?id=eq.${catId}&select=slug,name&limit=1`)
+      ? rest(creds, `blog_categories?id=eq.${catId}&select=slug,name,name_hi,slug_hi&limit=1`)
       : Promise.resolve(null),
     rest(creds, `post_tags?post_id=eq.${post.id as string}&select=tag_id`),
+    groupId
+      ? rest(
+          creds,
+          `blog_posts?translation_group_id=eq.${groupId}&lang=neq.${post.lang as string}&status=eq.published&deleted_at=is.null&select=slug,lang&limit=1`,
+        )
+      : Promise.resolve(null),
   ]);
   if (catRes?.ok) {
-    const crows = (await catRes.json()) as Array<{ slug: string; name: string }>;
+    const crows = (await catRes.json()) as Array<{
+      slug: string;
+      name: string;
+      name_hi: string | null;
+      slug_hi: string | null;
+    }>;
     category = crows[0] ?? null;
+  }
+  if (transRes?.ok) {
+    translations = (await transRes.json()) as typeof translations;
   }
   if (linkRes.ok) {
     const tagIds = ((await linkRes.json()) as Array<{ tag_id: string }>).map((r) => r.tag_id);
@@ -144,31 +190,56 @@ blogRoute.get("/blog/posts/:slug", async (c) => {
     }
   }
 
-  // related: latest published posts sharing the category (exclude this one)
+  // related: latest published posts sharing the category AND language
+  // (exclude this one) — a Hindi article must not link to English ones.
   let related: Array<{ slug: string; title: string; excerpt: string | null }> = [];
   if (catId) {
     const relRes = await rest(
       creds,
       `blog_posts?category_id=eq.${catId}&status=eq.published&deleted_at=is.null&slug=neq.${encodeURIComponent(slug)}` +
-        `&select=slug,title,excerpt&order=publish_at.desc.nullslast,created_at.desc&limit=3`,
+        `&lang=eq.${post.lang as string}&select=slug,title,excerpt&order=publish_at.desc.nullslast,created_at.desc&limit=3`,
     );
     if (relRes.ok) related = (await relRes.json()) as typeof related;
   }
 
   return c.json({
-    data: { ...post, author: { name: "Team Vyotish" }, category, tags, related },
+    data: {
+      ...article,
+      author: { name: (post.author_name as string | null) ?? "Team Vyotish" },
+      category,
+      tags,
+      translations,
+      related,
+    },
   });
 });
 
 blogRoute.get("/blog/categories", async (c) => {
   const creds = supabaseCreds(c);
   if (!creds) return credsMissing(c);
-  const res = await rest(creds, "blog_categories?select=slug,name&order=slug.asc");
+  // active categories in display order with bilingual fields — the frontend
+  // NEVER hardcodes category names (owner brief), it renders this list.
+  const res = await rest(
+    creds,
+    "blog_categories?select=id,slug,name,name_hi,slug_hi,icon,description,display_order,is_active" +
+      "&is_active=eq.true&order=display_order.asc,slug.asc",
+  );
   if (!res.ok) {
     return c.json({ error: { code: "internal_error", message: "Category lookup failed" } }, 500);
   }
   return c.json({
-    data: { categories: (await res.json()) as Array<{ slug: string; name: string }> },
+    data: {
+      categories: (await res.json()) as Array<{
+        slug: string;
+        name: string;
+        name_hi: string | null;
+        slug_hi: string | null;
+        icon: string | null;
+        description: string | null;
+        display_order: number;
+        is_active: boolean;
+      }>,
+    },
   });
 });
 

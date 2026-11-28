@@ -115,8 +115,8 @@ describe("POST /api/v1/admin/posts/bulk — validation", () => {
     const { events, wrapped } = auditCapturer((url) => {
       if (url.includes("blog_posts?id=in.")) {
         return json([
-          { id: ID_A, status: "draft", slug: "a", title: "A" },
-          { id: ID_B, status: "draft", slug: "b", title: "B" },
+          { id: ID_A, status: "draft", slug: "a", title: "A", lang: "en", content_md: "Body A." },
+          { id: ID_B, status: "draft", slug: "b", title: "B", lang: "en", content_md: "Body B." },
         ]);
       }
       if (url.includes(`blog_posts?id=eq.`) && url.includes("deleted_at=is.null")) patches += 1;
@@ -143,8 +143,8 @@ describe("POST /api/v1/admin/posts/bulk — per-id loop", () => {
     const { events, wrapped } = auditCapturer((url, init) => {
       if (url.includes("blog_posts?id=in.")) {
         return json([
-          { id: ID_A, status: "draft", slug: "a", title: "A" },
-          { id: ID_B, status: "draft", slug: "b", title: "B" },
+          { id: ID_A, status: "draft", slug: "a", title: "A", lang: "en", content_md: "Body A." },
+          { id: ID_B, status: "draft", slug: "b", title: "B", lang: "en", content_md: "Body B." },
         ]);
       }
       if (url.includes(`blog_posts?id=eq.`) && init?.method === "PATCH") {

@@ -12,6 +12,7 @@ import app from "../src/app";
 const BINDINGS = {
   SUPABASE_URL: "https://fake-project.supabase.co",
   SUPABASE_SERVICE_ROLE_KEY: "test-service-key",
+  RATE_LIMIT_DISABLED: "1",
 };
 
 const originalFetch = globalThis.fetch;
@@ -112,7 +113,7 @@ describe("GET /api/v1/admin/posts", () => {
 });
 
 describe("POST /api/v1/admin/posts", () => {
-  it("rejects a payload without title/content_md", async () => {
+  it("rejects a payload without title; empty body rejects only when publishing", async () => {
     mockSupabase(identityOk);
     const res = await app.request(
       "/api/v1/admin/posts",
@@ -120,9 +121,26 @@ describe("POST /api/v1/admin/posts", () => {
       BINDINGS,
     );
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: { code: string; details: unknown[] } };
+    const body = (await res.json()) as {
+      error: { code: string; details: Array<{ field: string }> };
+    };
     expect(body.error.code).toBe("validation_error");
-    expect(body.error.details.length).toBeGreaterThanOrEqual(2);
+    expect(body.error.details.some((d) => d.field === "title")).toBe(true);
+
+    // publishing with no body stays a 400 (content required to publish — the
+    // bilingual redesign allows empty DRAFTS, never empty PUBLISHED posts)
+    const res2 = await app.request(
+      "/api/v1/admin/posts",
+      authed({
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "X", status: "published" }),
+      }),
+      BINDINGS,
+    );
+    expect(res2.status).toBe(400);
+    const body2 = (await res2.json()) as { error: { details: Array<{ field: string }> } };
+    expect(body2.error.details.some((d) => d.field === "content_md")).toBe(true);
   });
 
   it("suffixes the slug when the desired one is taken", async () => {
@@ -275,7 +293,7 @@ describe("PUT /api/v1/admin/posts/:id", () => {
     let patch: Record<string, unknown> | undefined;
     mockSupabase((url, init) => {
       if (url.includes("/rest/v1/blog_posts?id=eq.post-1&deleted_at=is.null&select=status,slug")) {
-        return json([{ status: "draft", slug: "ready-post" }]);
+        return json([{ status: "draft", slug: "ready-post", content_md: "Body." }]);
       }
       if (url.includes("/rest/v1/blog_posts?id=eq.post-1") && init?.method === "PATCH") {
         patch = JSON.parse(init.body as string) as Record<string, unknown>;
@@ -654,5 +672,303 @@ describe("GET /api/v1/admin/posts — phase-3 list semantics", () => {
     expect(res.status).toBe(200);
     expect(patch?.status).toBe("draft");
     expect(patch?.publish_at).toBeNull();
+  });
+});
+
+describe("bilingual redesign — admin post routes", () => {
+  const preRead: Handler = (url) => {
+    if (url.includes("/rest/v1/blog_posts?id=eq.post-hi&deleted_at=is.null&select=")) {
+      return json([{ status: "draft", slug: "namaste", lang: "hi", content_md: "" }]);
+    }
+    if (url.includes("/rest/v1/blog_posts?id=eq.post-en-empty&deleted_at=is.null&select=")) {
+      return json([{ status: "draft", slug: "welcome", lang: "en", content_md: "" }]);
+    }
+    return undefined;
+  };
+
+  it("PUT: publishing an empty-body HI post → 422 hindi_body_required, nothing written", async () => {
+    let patched = false;
+    mockSupabase((url, init) => {
+      const pre = preRead(url);
+      if (pre) return pre;
+      if (url.includes("blog_posts?id=eq.post-hi") && init?.method === "PATCH") patched = true;
+      return identityOk(url);
+    });
+    const res = await app.request(
+      "/api/v1/admin/posts/post-hi",
+      authed({
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "published" }),
+      }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("hindi_body_required");
+    expect(patched).toBe(false);
+  });
+
+  it("PUT: publishing an empty-body EN post (status-only flip) → 400 content_required", async () => {
+    let patched = false;
+    mockSupabase((url, init) => {
+      const pre = preRead(url);
+      if (pre) return pre;
+      if (url.includes("blog_posts?id=eq.post-en-empty") && init?.method === "PATCH")
+        patched = true;
+      return identityOk(url);
+    });
+    const res = await app.request(
+      "/api/v1/admin/posts/post-en-empty",
+      authed({
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "published" }),
+      }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("content_required");
+    expect(patched).toBe(false);
+  });
+
+  it("PUT: publishing an HI post WITH content succeeds", async () => {
+    let patch: Record<string, unknown> | undefined;
+    mockSupabase((url, init) => {
+      const pre = preRead(url);
+      if (pre) return pre;
+      if (url.includes("blog_posts?id=eq.post-hi") && init?.method === "PATCH") {
+        patch = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return json([{ id: "post-hi" }]);
+      }
+      return identityOk(url);
+    });
+    const res = await app.request(
+      "/api/v1/admin/posts/post-hi",
+      authed({
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "published", content_md: "हिंदी कंटेंट" }),
+      }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(200);
+    expect(patch?.status).toBe("published");
+    expect(typeof patch?.publish_at).toBe("string"); // first publish stamps the date
+    expect(patch?.reading_minutes).toBe(1); // recomputed from the new content
+  });
+
+  it("PUT: clearing content on an HI DRAFT is allowed; on a published EN post it 400s", async () => {
+    mockSupabase((url, init) => {
+      const pre = preRead(url);
+      if (pre) return pre;
+      if (url.includes("blog_posts?id=eq.post-hi") && init?.method === "PATCH") {
+        return json([{ id: "post-hi" }]);
+      }
+      if (url.includes("/rest/v1/blog_posts?id=eq.post-en&deleted_at=is.null&select=")) {
+        return json([{ status: "published", slug: "hello", lang: "en", content_md: "Body." }]);
+      }
+      return identityOk(url);
+    });
+    const draftClear = await app.request(
+      "/api/v1/admin/posts/post-hi",
+      authed({
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content_md: "" }),
+      }),
+      BINDINGS,
+    );
+    expect(draftClear.status).toBe(200);
+
+    const publishedClear = await app.request(
+      "/api/v1/admin/posts/post-en",
+      authed({
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content_md: "" }),
+      }),
+      BINDINGS,
+    );
+    expect(publishedClear.status).toBe(400);
+    const body = (await publishedClear.json()) as {
+      error: { details: Array<{ field: string }> };
+    };
+    expect(body.error.details.some((d) => d.field === "content_md")).toBe(true);
+  });
+
+  it("listing sweep promotes due drafts with content but SKIPS empty-body drafts in ANY language", async () => {
+    let patchedUrl = "";
+    mockSupabase((url, init) => {
+      if (url.includes("/rest/v1/blog_posts?status=eq.draft&publish_at=lte.")) {
+        return json([
+          { id: "due-en", lang: "en", content_md: "Body." },
+          { id: "due-en-empty", lang: "en", content_md: "   " },
+          { id: "due-hi-empty", lang: "hi", content_md: "" },
+          { id: "due-hi-full", lang: "hi", content_md: "कंटेंट" },
+        ]);
+      }
+      if (url.includes("blog_posts?id=in.(") && init?.method === "PATCH") {
+        patchedUrl = url;
+        return json([]);
+      }
+      if (url.includes("/rest/v1/blog_posts?")) return json([], 200, { "content-range": "0-0/0" });
+      return identityOk(url);
+    });
+    const res = await app.request("/api/v1/admin/posts", authed(), BINDINGS);
+    expect(res.status).toBe(200);
+    expect(decodeURIComponent(patchedUrl)).toContain("due-en");
+    expect(decodeURIComponent(patchedUrl)).toContain("due-hi-full");
+    expect(decodeURIComponent(patchedUrl)).not.toContain("due-hi-empty");
+    expect(decodeURIComponent(patchedUrl)).not.toContain("due-en-empty");
+  });
+
+  it("create-translation: HI draft inherits image/category/author, NULLS publish_at, pairs the group", async () => {
+    const GROUP = "11111111-1111-4111-8111-111111111111";
+    const inserts: Array<Record<string, unknown>> = [];
+    let sourcePatched = false;
+    mockSupabase((url, init) => {
+      if (
+        url.includes(
+          "/rest/v1/blog_posts?id=eq.post-1&deleted_at=is.null&select=id,slug,title,lang",
+        )
+      ) {
+        return json([
+          {
+            id: "post-1",
+            slug: "hello-world",
+            title: "Hello World",
+            lang: "en",
+            publish_at: "2026-11-01T00:00:00Z",
+            category_id: "cat-1",
+            featured_image_url: "https://vyotish.com/images/blog/x.jpg",
+            alt_text: "alt text",
+            author_name: "Team Vyotish",
+            excerpt: "ex",
+            seo_title: null,
+            seo_description: null,
+            translation_group_id: GROUP,
+          },
+        ]);
+      }
+      if (url.includes(`translation_group_id=eq.${GROUP}`)) return json([]);
+      if (url.includes("/rest/v1/blog_posts?slug=eq.")) return json([]);
+      if (url.includes("/rest/v1/blog_posts") && init?.method === "POST") {
+        inserts.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return json([
+          { id: "post-new", slug: "hello-world", lang: "hi", status: "draft", content_md: "" },
+        ]);
+      }
+      if (url.includes("blog_posts?id=eq.post-1") && init?.method === "PATCH") sourcePatched = true;
+      return identityOk(url);
+    });
+    const res = await app.request(
+      "/api/v1/admin/posts/post-1/create-translation",
+      authed({ method: "POST" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { data: Record<string, unknown> };
+    expect(body.data.lang).toBe("hi");
+    expect(body.data.status).toBe("draft");
+    expect(body.data.source_id).toBe("post-1");
+    const row = inserts[0] ?? {};
+    expect(row.title).toBe("Hello World");
+    expect(row.content_md).toBe("");
+    expect(row.lang).toBe("hi");
+    expect(row.status).toBe("draft");
+    // no inherited publish_at: the source's past date would make this empty
+    // draft immediately "due" for the sweep (empty drafts are sweep-skipped,
+    // but a written body + past date must not auto-publish — the owner sets
+    // the date when publishing)
+    expect(row.publish_at).toBeNull();
+    expect(row.category_id).toBe("cat-1");
+    expect(row.featured_image_url).toBe("https://vyotish.com/images/blog/x.jpg");
+    expect(row.alt_text).toBe("alt text");
+    expect(row.author_name).toBe("Team Vyotish");
+    expect(row.translation_group_id).toBe(GROUP);
+    expect(row.reading_minutes).toBeNull();
+    expect(sourcePatched).toBe(false); // source already carried a group
+  });
+
+  it("create-translation: 409 + sibling pointer when the translation already exists", async () => {
+    const GROUP = "11111111-1111-4111-8111-111111111111";
+    let inserted = false;
+    mockSupabase((url, init) => {
+      if (
+        url.includes(
+          "/rest/v1/blog_posts?id=eq.post-1&deleted_at=is.null&select=id,slug,title,lang",
+        )
+      ) {
+        return json([
+          {
+            id: "post-1",
+            slug: "hello-world",
+            title: "Hello World",
+            lang: "en",
+            translation_group_id: GROUP,
+          },
+        ]);
+      }
+      if (url.includes(`translation_group_id=eq.${GROUP}`)) {
+        return json([{ id: "post-hi", slug: "नमस्ते-दुनिया" }]);
+      }
+      if (url.includes("/rest/v1/blog_posts") && init?.method === "POST") inserted = true;
+      return identityOk(url);
+    });
+    const res = await app.request(
+      "/api/v1/admin/posts/post-1/create-translation",
+      authed({ method: "POST" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as {
+      error: { code: string; sibling: { id: string; slug: string } };
+    };
+    expect(body.error.code).toBe("conflict");
+    expect(body.error.sibling.id).toBe("post-hi");
+    expect(inserted).toBe(false);
+  });
+
+  it("create-translation: legacy post without a group gets a fresh group on both rows", async () => {
+    const inserts: Array<Record<string, unknown>> = [];
+    let sourcePatched = false;
+    mockSupabase((url, init) => {
+      if (
+        url.includes(
+          "/rest/v1/blog_posts?id=eq.post-1&deleted_at=is.null&select=id,slug,title,lang",
+        )
+      ) {
+        return json([
+          {
+            id: "post-1",
+            slug: "hello-world",
+            title: "नमस्ते दुनिया",
+            lang: "en",
+            translation_group_id: null,
+          },
+        ]);
+      }
+      if (url.includes("translation_group_id=eq.")) return json([]);
+      if (url.includes("/rest/v1/blog_posts?slug=eq.")) return json([]);
+      if (url.includes("/rest/v1/blog_posts") && init?.method === "POST") {
+        inserts.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return json([{ id: "post-new" }]);
+      }
+      if (url.includes("blog_posts?id=eq.post-1") && init?.method === "PATCH") sourcePatched = true;
+      return identityOk(url);
+    });
+    const res = await app.request(
+      "/api/v1/admin/posts/post-1/create-translation",
+      authed({ method: "POST" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(201);
+    expect(sourcePatched).toBe(true);
+    const row = inserts[0] ?? {};
+    const group = row.translation_group_id as string;
+    expect(group).toMatch(/^[0-9a-f-]{36}$/);
+    expect(row.slug).toBe("नमस्ते-दुनिया"); // unicode slug from the Devanagari title
   });
 });

@@ -12,7 +12,8 @@
 import { Hono } from "hono";
 import type { AppEnvWithAdmin } from "../../../env";
 import { writeAudit } from "../../../lib/audit";
-import { SLUG_RE, slugify } from "../../../lib/posts";
+import { pingFrontendDeployHook } from "../../../lib/deploy-hook";
+import { SLUG_RE, SLUG_UNICODE_RE, slugify } from "../../../lib/posts";
 import { roleCan } from "../../../lib/rbac";
 import { safeQuery } from "../../../lib/safe-query";
 import { rest, restList, supabaseCreds } from "../../../lib/supabase";
@@ -81,12 +82,67 @@ async function slugTaken(
   return ((await res.json()) as unknown[]).length > 0;
 }
 
+/** Column-value collision check (Hindi slugs live in a SEPARATE column). */
+async function columnTaken(
+  creds: { url: string; key: string },
+  table: "blog_categories",
+  column: "slug_hi",
+  value: string,
+  excludeId: string,
+): Promise<boolean> {
+  const res = await rest(
+    creds,
+    `${table}?${column}=eq.${encodeURIComponent(value)}&id=neq.${encodeURIComponent(excludeId)}&select=id&limit=1`,
+  );
+  if (!res.ok) return false;
+  return ((await res.json()) as unknown[]).length > 0;
+}
+
+/**
+ * Shared validation for the bilingual category fields (0021): slug_hi (a
+ * Unicode slug — Devanagari), icon (Material Symbols name) and is_active.
+ * Returns cleaned values or the accumulated errors.
+ */
+function parseBilingualFields(
+  body: Record<string, unknown>,
+  errors: Array<{ field: string; message: string }>,
+): { slug_hi?: string | null; icon?: string | null; is_active?: boolean } {
+  const out: { slug_hi?: string | null; icon?: string | null; is_active?: boolean } = {};
+  if (body.slug_hi !== undefined) {
+    const v = typeof body.slug_hi === "string" ? body.slug_hi.trim() : "";
+    if (v && !SLUG_UNICODE_RE.test(v)) {
+      errors.push({
+        field: "slug_hi",
+        message: "slug_hi must be letters/numbers separated by single hyphens (Hindi slug)",
+      });
+    } else {
+      out.slug_hi = v || null;
+    }
+  }
+  if (body.icon !== undefined) {
+    const v = typeof body.icon === "string" ? body.icon.trim() : "";
+    if (v.length > 64) {
+      errors.push({ field: "icon", message: "icon must be ≤ 64 characters" });
+    } else {
+      out.icon = v || null;
+    }
+  }
+  if (body.is_active !== undefined) {
+    if (typeof body.is_active !== "boolean") {
+      errors.push({ field: "is_active", message: "is_active must be a boolean" });
+    } else {
+      out.is_active = body.is_active;
+    }
+  }
+  return out;
+}
+
 adminTaxonomyRoute.get("/admin/categories", async (c) => {
   const creds = supabaseCreds(c);
   if (!creds) return credsMissing(c);
   const res = await rest(
     creds,
-    "blog_categories?select=id,slug,name,name_hi,description,display_order&order=display_order.asc,slug.asc",
+    "blog_categories?select=id,slug,name,name_hi,slug_hi,icon,description,display_order,is_active&order=display_order.asc,slug.asc",
   );
   if (!res.ok) {
     return c.json({ error: { code: "internal_error", message: "Category listing failed" } }, 500);
@@ -142,6 +198,20 @@ adminTaxonomyRoute.post("/admin/categories", async (c) => {
       400,
     );
   }
+  const bilingualErrors: Array<{ field: string; message: string }> = [];
+  const bilingual = parseBilingualFields(body, bilingualErrors);
+  if (bilingualErrors.length > 0) {
+    return c.json(
+      {
+        error: {
+          code: "validation_error",
+          message: "Invalid category payload",
+          details: bilingualErrors,
+        },
+      },
+      400,
+    );
+  }
   const res = await rest(creds, "blog_categories", {
     method: "POST",
     headers: { Prefer: "return=representation" },
@@ -151,6 +221,9 @@ adminTaxonomyRoute.post("/admin/categories", async (c) => {
       ...(nameHi ? { name_hi: nameHi } : {}),
       ...(description ? { description } : {}),
       ...(ord.value !== null ? { display_order: ord.value } : {}),
+      ...(bilingual.slug_hi ? { slug_hi: bilingual.slug_hi } : {}),
+      ...(bilingual.icon ? { icon: bilingual.icon } : {}),
+      ...(bilingual.is_active !== undefined ? { is_active: bilingual.is_active } : {}),
     }),
   });
   if (res.status === 409) {
@@ -162,8 +235,9 @@ adminTaxonomyRoute.post("/admin/categories", async (c) => {
   if (!res.ok) {
     const text = await res.text();
     if (text.includes("duplicate key")) {
+      const field = text.includes("slug_hi_key") ? "Hindi slug" : "slug";
       return c.json(
-        { error: { code: "conflict", message: `category slug "${slug}" already exists` } },
+        { error: { code: "conflict", message: `category ${field} already exists` } },
         409,
       );
     }
@@ -185,6 +259,8 @@ adminTaxonomyRoute.post("/admin/categories", async (c) => {
     entity_id: created.id,
     details: { slug: created.slug, name: created.name.slice(0, 120) },
   });
+  // static blog category pages re-bake after taxonomy writes
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "taxonomy_save" });
   return c.json({ data: created }, 201);
 });
 
@@ -197,7 +273,7 @@ adminTaxonomyRoute.put("/admin/categories/:id", async (c) => {
   }
   const existingRes = await rest(
     creds,
-    `blog_categories?id=eq.${encodeURIComponent(id)}&select=id,slug,name,name_hi,description,display_order&limit=1`,
+    `blog_categories?id=eq.${encodeURIComponent(id)}&select=id,slug,name,name_hi,slug_hi,description,display_order&limit=1`,
   );
   if (!existingRes.ok) {
     return c.json({ error: { code: "internal_error", message: "Category lookup failed" } }, 500);
@@ -234,6 +310,25 @@ adminTaxonomyRoute.put("/admin/categories/:id", async (c) => {
     } else {
       patch.slug = slug;
     }
+  }
+  const bilingual = parseBilingualFields(body, errors);
+  Object.assign(patch, bilingual);
+  // slug_hi uniqueness is enforced by the partial unique index; pre-check for
+  // a clean 409 instead of a raw 500
+  if (
+    bilingual.slug_hi &&
+    bilingual.slug_hi !== existing.slug_hi &&
+    (await columnTaken(creds, "blog_categories", "slug_hi", bilingual.slug_hi, id))
+  ) {
+    return c.json(
+      {
+        error: {
+          code: "conflict",
+          message: `category Hindi slug "${bilingual.slug_hi}" already exists`,
+        },
+      },
+      409,
+    );
   }
   if (body.name_hi !== undefined) {
     const nameHi = typeof body.name_hi === "string" ? body.name_hi.trim() : "";
@@ -278,7 +373,11 @@ adminTaxonomyRoute.put("/admin/categories/:id", async (c) => {
   if (!res.ok) {
     const text = await res.text();
     if (res.status === 409 || text.includes("duplicate key")) {
-      return c.json({ error: { code: "conflict", message: "category slug already exists" } }, 409);
+      const field = text.includes("slug_hi_key") ? "Hindi slug" : "slug";
+      return c.json(
+        { error: { code: "conflict", message: `category ${field} already exists` } },
+        409,
+      );
     }
     return c.json({ error: { code: "internal_error", message: "Category update failed" } }, 500);
   }
@@ -294,6 +393,7 @@ adminTaxonomyRoute.put("/admin/categories/:id", async (c) => {
       fields: Object.keys(patch),
     },
   });
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "taxonomy_save" });
   return c.json({ data: updated });
 });
 
@@ -357,6 +457,7 @@ adminTaxonomyRoute.delete("/admin/categories/:id", async (c) => {
     entity_id: id,
     details: { before: existing },
   });
+  await pingFrontendDeployHook(c.env.FRONTEND_DEPLOY_HOOK_URL, { source: "taxonomy_save" });
   return c.json({ data: { id, deleted: true } });
 });
 

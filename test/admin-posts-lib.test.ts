@@ -1,10 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import {
   canTransition,
+  isHindiPublishBlocked,
   readingMinutes,
+  SLUG_UNICODE_RE,
   sanitizeDeep,
   sanitizeMarkdown,
   slugify,
+  slugifyUnicode,
   validatePostInput,
 } from "../src/lib/posts";
 
@@ -55,14 +58,21 @@ describe("validatePostInput", () => {
     if (ok.ok) expect(ok.fields.status).toBe("draft");
   });
 
-  it("create: missing title or content_md fails with field errors", () => {
-    for (const missing of ["title", "content_md"] as const) {
-      const bad = { ...good };
-      delete bad[missing];
-      const res = validatePostInput(bad, "create");
-      expect(res.ok).toBe(false);
-      if (!res.ok) expect(res.errors.some((e) => e.field === missing)).toBe(true);
-    }
+  it("create: missing title fails; omitted content_md is an empty DRAFT, but publish still requires content", () => {
+    const noTitle = { content_md: "# Hi" } as Record<string, unknown>;
+    const resTitle = validatePostInput(noTitle, "create");
+    expect(resTitle.ok).toBe(false);
+    if (!resTitle.ok) expect(resTitle.errors.some((e) => e.field === "title")).toBe(true);
+
+    // bilingual redesign: empty DRAFT bodies are legitimate (HI drafts ship empty)
+    const okEmpty = validatePostInput({ title: "A Post" }, "create");
+    expect(okEmpty.ok).toBe(true);
+    if (okEmpty.ok) expect(okEmpty.fields.content_md).toBe("");
+
+    // ...but publishing requires content
+    const resBad = validatePostInput({ title: "A Post", status: "published" }, "create");
+    expect(resBad.ok).toBe(false);
+    if (!resBad.ok) expect(resBad.errors.some((e) => e.field === "content_md")).toBe(true);
   });
 
   it("rejects malformed slug, bad URLs, overlong excerpt, bad status, bad publish_at", () => {
@@ -241,5 +251,108 @@ describe("publish_at explicit clear (phase-3 review P2)", () => {
     const res = validatePostInput({}, "update");
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.fields.publish_at).toBeUndefined();
+  });
+});
+
+describe("bilingual redesign — lib helpers", () => {
+  it("slugifyUnicode keeps Devanagari (incl. matras) and collapses separators", () => {
+    expect(slugifyUnicode("रोहिणी नक्षत्र: वृद्धि")).toBe("रोहिणी-नक्षत्र-वृद्धि");
+    expect(slugifyUnicode("वैदिक-ज्योतिष-की-मूल-बातें")).toBe("वैदिक-ज्योतिष-की-मूल-बातें");
+    expect(slugifyUnicode("---")).toBe("");
+    expect(SLUG_UNICODE_RE.test("रोहिणी-नक्षत्र-वृद्धि")).toBe(true);
+    expect(SLUG_UNICODE_RE.test("has spaces")).toBe(false);
+    expect(SLUG_UNICODE_RE.test("Trailing-")).toBe(false);
+  });
+
+  it("isHindiPublishBlocked: only hi × published × empty body blocks", () => {
+    expect(isHindiPublishBlocked("hi", "published", "")).toBe(true);
+    expect(isHindiPublishBlocked("hi", "published", "   ")).toBe(true);
+    expect(isHindiPublishBlocked("hi", "published", "कंटेंट")).toBe(false);
+    expect(isHindiPublishBlocked("hi", "draft", "")).toBe(false);
+    expect(isHindiPublishBlocked("en", "published", "")).toBe(false);
+    expect(isHindiPublishBlocked("hi", undefined, "")).toBe(false);
+  });
+
+  it("update: empty body blocked on published, allowed on draft (currentStatus)", () => {
+    const asPublished = validatePostInput({ content_md: "" }, "update", {
+      currentStatus: "published",
+    });
+    expect(asPublished.ok).toBe(false);
+    const asArchived = validatePostInput({ content_md: "" }, "update", {
+      currentStatus: "archived",
+    });
+    expect(asArchived.ok).toBe(false);
+    const asDraft = validatePostInput({ content_md: "" }, "update", { currentStatus: "draft" });
+    expect(asDraft.ok).toBe(true);
+    if (asDraft.ok) expect(asDraft.fields.content_md).toBe("");
+    // status flip in the same payload overrides the stored status
+    const flip = validatePostInput({ content_md: "", status: "published" }, "update", {
+      currentStatus: "draft",
+    });
+    expect(flip.ok).toBe(false);
+    // flip to draft in the same payload allows the clear
+    const unflip = validatePostInput({ content_md: "", status: "draft" }, "update", {
+      currentStatus: "published",
+    });
+    expect(unflip.ok).toBe(true);
+  });
+
+  it("new editorial fields (0021) validate and flow through", () => {
+    const ok = validatePostInput(
+      {
+        title: "t",
+        content_md: "x",
+        author_name: "Team Vyotish",
+        intro_md: "lead text",
+        is_featured: true,
+        reading_minutes_override: 8,
+        translation_group_id: "9b2f6a5e-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+      },
+      "create",
+    );
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.fields.author_name).toBe("Team Vyotish");
+      expect(ok.fields.intro_md).toBe("lead text");
+      expect(ok.fields.is_featured).toBe(true);
+      expect(ok.fields.reading_minutes_override).toBe(8);
+      expect(ok.fields.translation_group_id).toBe("9b2f6a5e-1c3d-4e5f-8a9b-0c1d2e3f4a5b");
+    }
+
+    const bad = validatePostInput(
+      {
+        title: "t",
+        content_md: "x",
+        is_featured: "yes",
+        reading_minutes_override: -1,
+        translation_group_id: "nope",
+        author_name: "x".repeat(121),
+        intro_md: "y".repeat(10_001),
+      },
+      "create",
+    );
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      const fields = bad.errors.map((e) => e.field);
+      for (const f of [
+        "is_featured",
+        "reading_minutes_override",
+        "translation_group_id",
+        "author_name",
+        "intro_md",
+      ]) {
+        expect(fields).toContain(f);
+      }
+    }
+
+    // null clears the override (back to auto-computed)
+    const cleared = validatePostInput({ reading_minutes_override: null }, "update");
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) expect(cleared.fields.reading_minutes_override).toBeNull();
+  });
+
+  it("Devanagari post slugs are accepted on the wire", () => {
+    const ok = validatePostInput({ title: "t", content_md: "x", slug: "रोहिणी-नक्षत्र" }, "create");
+    expect(ok.ok).toBe(true);
   });
 });
