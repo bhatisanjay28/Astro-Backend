@@ -18,6 +18,17 @@ import { fnv1a64, type LibraryRow, pickVariant, type VariantPool } from "../src/
 import { resolveCurrent } from "../src/routes/v1/horoscope";
 
 describe("IST date keys (fixed +05:30)", () => {
+  test("the public daily and weekly windows roll over at midnight November 30 IST", () => {
+    const before = new Date("2026-11-29T18:29:59Z");
+    const after = new Date("2026-11-29T18:30:00Z");
+    expect(resolveCurrent("daily", before).dateKey).toBe("2026-11-29");
+    expect(resolveCurrent("daily", after).dateKey).toBe("2026-11-30");
+    expect(resolveCurrent("yesterday", after).dateKey).toBe("2026-11-29");
+    expect(resolveCurrent("tomorrow", after).dateKey).toBe("2026-12-01");
+    expect(resolveCurrent("weekly", before).dateKey).toBe("2026-11-23");
+    expect(resolveCurrent("weekly", after).dateKey).toBe("2026-11-30");
+  });
+
   test("18:29 UTC stays on the same IST day; 18:31 rolls over", () => {
     // 2026-11-24T18:29:00Z + 5:30 = 2026-11-24T23:59 IST
     expect(istDateKey(new Date("2026-11-24T18:29:00Z"))).toBe("2026-11-24");

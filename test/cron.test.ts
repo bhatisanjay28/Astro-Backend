@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import {
-  CRON_HOROSCOPE,
-  CRON_PANCHANG,
-  CRON_WATCHDOG,
-  cronJobFor,
-  runHoroscopeWatchdogJob,
-} from "../src/cron";
+import { CRON_PANCHANG, CRON_WATCHDOG, cronJobFor, runHoroscopeWatchdogJob } from "../src/cron";
 import type { GenerateResult } from "../src/horoscope/generate";
 import { istDateKey } from "../src/horoscope/ist";
 import {
@@ -23,7 +17,7 @@ import {
  * Pins the root cause of the 26-Nov staleness: the scheduled handler now
  * dispatches per schedule (one job per isolate — chaining panchang warm +
  * horoscope compose blew the CPU limit and killed every run), and the
- * watchdog self-heals a missed run instead of leaving yesterday's pages up.
+ * watchdog detects when the separate publisher misses a run.
  */
 
 const wranglerText = await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text();
@@ -35,28 +29,25 @@ const wranglerJson = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, "")) as {
 const declaredCrons = wranglerJson.triggers.crons;
 
 describe("cron schedule map (wrangler.jsonc ⇄ cronJobFor)", () => {
-  it("declares exactly the three UTC schedules", () => {
-    expect(declaredCrons.sort()).toEqual([CRON_HOROSCOPE, CRON_PANCHANG, CRON_WATCHDOG].sort());
+  it("declares exactly the two Worker schedules", () => {
+    expect(declaredCrons.sort()).toEqual([CRON_PANCHANG, CRON_WATCHDOG].sort());
   });
 
   it("maps each known expression to its job", () => {
     expect(cronJobFor(CRON_PANCHANG)).toBe("panchang");
-    expect(cronJobFor(CRON_HOROSCOPE)).toBe("horoscope");
     expect(cronJobFor(CRON_WATCHDOG)).toBe("watchdog");
   });
 
-  it("defaults an unrecognised expression (ops one-off trigger) to horoscope", () => {
-    expect(cronJobFor("23 7 * * *")).toBe("horoscope");
-    expect(cronJobFor("")).toBe("horoscope");
+  it("ignores the former publishing trigger and unknown schedules", () => {
+    expect(cronJobFor("35 18 * * *")).toBeUndefined();
+    expect(cronJobFor("")).toBeUndefined();
   });
 });
 
 describe("IST alignment of the schedules (the daily rollover test)", () => {
-  it("the horoscope cron fires 5 minutes AFTER IST midnight — new day, not old", () => {
-    // 26 Nov 18:35 UTC = 27 Nov 00:05 IST → istDateKey must already be the 27th
-    expect(istDateKey(new Date("2026-11-26T18:35:00Z"))).toBe("2026-11-27");
-    // and 18:25 UTC (5 min earlier) is still the 26th in IST
-    expect(istDateKey(new Date("2026-11-26T18:25:00Z"))).toBe("2026-11-26");
+  it("the publisher starts seven minutes after the IST rollover", () => {
+    expect(istDateKey(new Date("2026-11-29T18:37:00Z"))).toBe("2026-11-30");
+    expect(istDateKey(new Date("2026-11-29T18:29:59Z"))).toBe("2026-11-29");
   });
 
   it("the panchang cron (00:15 UTC) and watchdog cron (00:50 UTC) stay on today's IST date", () => {
@@ -184,7 +175,8 @@ function installWatchBackend(spec: WatchSpec) {
       return json(rows);
     }
     if (url.includes("/rest/v1/horoscope_run_log")) {
-      return json(spec.lastRun ? [spec.lastRun] : []);
+      const run = spec.lastRun;
+      return json(run ? [{ ran_at: run.ranAt, status: run.status, published: run.published }] : []);
     }
     if (url.includes("/rest/v1/horoscope_alerts") && method === "POST") {
       captured.alertRows.push(
@@ -321,5 +313,18 @@ describe("runHoroscopeWatchdog (live flow)", () => {
     });
     // void return — the cron wrapper only logs the outcome; never throws
     await runHoroscopeWatchdogJob({ ...CREDS });
+  });
+
+  it("records an overdue run even while every current window is fully published", async () => {
+    const captured = installWatchBackend({
+      counts: fullCounts(),
+      lastRun: {
+        ranAt: new Date(Date.now() - 31 * 3_600_000).toISOString(),
+        status: "success",
+        published: 336,
+      },
+    });
+    await runHoroscopeWatchdogJob({ ...CREDS });
+    expect(captured.alertRows.map((row) => row.kind)).toEqual(["run_failed"]);
   });
 });

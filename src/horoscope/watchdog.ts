@@ -1,24 +1,9 @@
 /**
- * Horoscope watchdog (S23 cron-repair) — third cron schedule, 06:20 IST.
- *
- * Why: the 00:05 IST generation cron was silently dying mid-invocation
- * (Cloudflare `exceededResources` when it shared one isolate with the
- * panchang warm — the very bug that left the site on yesterday's date).
- * The watchdog is the safety net that keeps a missed run from ever showing
- * stale pages again:
- *
- *   1. evaluate today's IST content (daily + current weekly/monthly/yearly)
- *      against the 24-row floor (12 signs × 2 langs) and the run log;
- *   2. if anything is missing/stale/failed → re-run generation (idempotent
- *      upserts) + ping the frontend deploy hook, exactly like the cron;
- *   3. if content is STILL missing or the run STILL failed → write rows to
- *      horoscope_alerts and attempt the optional alert email (SEND_EMAIL
- *      binding + ALERT_EMAIL_TO — inert until Cloudflare Email Routing is
- *      enabled on the zone).
- *
- * The evaluate half is pure and unit-tested (test/cron.test.ts); the live
- * half is fail-soft — every DB error logs and reports, never throws (cron
- * context).
+ * At 06:20 IST, check current published windows and the publisher's run log.
+ * Record missing readings or overdue/failed runs in horoscope_alerts and
+ * send an email when the optional Cloudflare Email Routing binding is set.
+ * A caller can also supply a repair function when running outside the
+ * scheduled Worker.
  */
 
 import { pingFrontendDeployHook } from "../lib/deploy-hook";
@@ -156,8 +141,12 @@ async function fetchLastRun(creds: SupabaseCreds): Promise<RunSummary | null> {
     "horoscope_run_log?select=ran_at,status,published&order=ran_at.desc&limit=1",
   );
   if (!res.ok) throw new Error(`run-log lookup failed: ${res.status}`);
-  const rows = (await res.json()) as RunSummary[];
-  return rows[0] ?? null;
+  const [row] = (await res.json()) as Array<{
+    ran_at: string;
+    status: string;
+    published: number;
+  }>;
+  return row ? { ranAt: row.ran_at, status: row.status, published: row.published } : null;
 }
 
 async function evaluateLive(
@@ -182,7 +171,7 @@ function buildAlerts(
       detail: { missing: state.missing, expected, counts, reasons: state.reasons },
     });
   }
-  if (state.failedRun) {
+  if (state.failedRun || state.staleRun) {
     alerts.push({ kind: "run_failed", detail: { lastRun, reasons: state.reasons } });
   }
   return alerts;
@@ -206,7 +195,7 @@ async function sendAlertEmail(
   if (!env.SEND_EMAIL || !env.ALERT_EMAIL_TO || alerts.length === 0) return;
   const subject = `[Vyotish] horoscope watchdog: ${alerts.map((a) => a.kind).join(" + ")}`;
   const text = [
-    "The horoscope watchdog could not restore fresh content after a repair run.",
+    "The horoscope watchdog detected missing readings or a failed or overdue generation run.",
     "",
     ...state.reasons.map((r) => `- ${r}`),
     "",
@@ -223,7 +212,7 @@ async function sendAlertEmail(
  */
 export async function runHoroscopeWatchdog(
   env: WatchdogEnv,
-  generate: (env: WatchdogEnv) => Promise<GenerateResult>,
+  generate?: (env: WatchdogEnv) => Promise<GenerateResult>,
 ): Promise<WatchdogOutcome> {
   const outcome: WatchdogOutcome = {
     preNeedsRepair: false,
@@ -244,22 +233,22 @@ export async function runHoroscopeWatchdog(
     outcome.preNeedsRepair = pre.state.needsRepair;
     if (!pre.state.needsRepair) return outcome;
 
-    console.warn(`[watchdog] repair needed: ${pre.state.reasons.join("; ")}`);
-    const result = await generate(env); // generateHoroscopes itself never throws
-    if (result.published > 0 && env.FRONTEND_DEPLOY_HOOK_URL) {
-      await pingFrontendDeployHook(env.FRONTEND_DEPLOY_HOOK_URL, {
-        source: "cron",
-        published: result.published,
-      });
+    console.warn(`[watchdog] unhealthy: ${pre.state.reasons.join("; ")}`);
+    if (generate) {
+      const result = await generate(env);
+      if (result.published > 0 && env.FRONTEND_DEPLOY_HOOK_URL) {
+        await pingFrontendDeployHook(env.FRONTEND_DEPLOY_HOOK_URL, {
+          source: "cron",
+          published: result.published,
+        });
+      }
     }
 
-    const post = await evaluateLive(creds, expected, new Date());
+    const post = generate ? await evaluateLive(creds, expected, new Date()) : pre;
     outcome.post = post.state;
     if (!post.state.needsRepair) {
       outcome.healed = true;
-      console.log(
-        `[watchdog] self-healed — generation published ${result.published} rows; re-pinged the frontend deploy hook`,
-      );
+      console.log("[watchdog] horoscope content and generation are healthy after repair");
       return outcome;
     }
 
@@ -269,7 +258,6 @@ export async function runHoroscopeWatchdog(
       console.error("[watchdog] alert email failed:", err),
     );
     outcome.alerted = alerts.length > 0;
-    console.error(`[watchdog] STILL unhealthy after repair: ${post.state.reasons.join("; ")}`);
     return outcome;
   } catch (err) {
     console.error("[watchdog] failed:", err);

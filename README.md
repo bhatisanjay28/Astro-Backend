@@ -61,6 +61,15 @@ land — see the contract in the meta repo: `docs/plan/epics.md` (API & data con
 bun run deploy      # wrangler deploy
 ```
 
+## Horoscope publishing
+
+The **Publish horoscopes** GitHub Actions workflow runs daily at 00:07 IST and
+supports manual dispatch. It needs `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` in the backend repository's Actions secrets.
+The same entry point runs with Bun via `bun run scripts/publish-horoscopes.ts`.
+The Cloudflare watchdog checks published coverage and run freshness at 06:20 IST.
+Check `/health` for the latest run, the current IST date keys, and any alerts.
+
 ## Docker (local parity only)
 
 ```bash

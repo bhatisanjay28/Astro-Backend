@@ -99,6 +99,7 @@ export function resolveCurrent(
 export const horoscopeRoute = new Hono<AppEnv>();
 
 horoscopeRoute.get("/horoscope", async (c) => {
+  c.header("Cache-Control", "no-store");
   const q = c.req.query();
   const period = (q.period ?? "daily") as RequestedPeriod;
   const lang = q.lang ?? "en";
