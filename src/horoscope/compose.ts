@@ -168,15 +168,13 @@ function composeArea(
   sign: HoroscopeSign,
   snaps: Snapshot[],
   ctx: ComposeCtx,
-  recentSlot?: string,
 ): AreaEntry {
   const agg = aggregateCategory(def.category, sign, snaps);
   const pb = houseBucket(def.pbPlanet, sign, snaps[0]!); // window-start bucket [ED]
   const retro = retroBit(snaps) === "review";
   const slot = `${family}.${def.slot}`;
   const condition = `rating=${agg.rating}.pb=${pb}.retro=${retro ? "review" : "none"}`;
-  const recent = recentSlot ? ctx.recent?.get(recentSlot) : undefined;
-  const picked = ctx.pick(slot, condition, agg.rating, recent);
+  const picked = ctx.pick(slot, condition, agg.rating, ctx.recent?.get(slot));
   return { text: picked.text, rating: agg.rating, pb, retro, source: picked.source };
 }
 
@@ -238,7 +236,7 @@ function composeDaily(
 
   const areas: Record<string, AreaEntry> = {};
   for (const def of AREA_DEFS) {
-    areas[def.key] = composeArea("daily", def, sign, [snap], ctx, `daily.${def.slot}`);
+    areas[def.key] = composeArea("daily", def, sign, [snap], ctx);
   }
 
   const dos = peaks.top
@@ -517,7 +515,12 @@ function composeYearly(
   const monthlyMeans = months.map((mKey) => meanOf(byMonth.get(mKey)!));
   const overall = monthlyMeans.reduce((a, b) => a + b, 0) / Math.max(1, monthlyMeans.length);
   const rating = ratingFromScore(overall);
-  const picked = ctx.pick("yearly.overview", `rating=${rating}`, rating);
+  const picked = ctx.pick(
+    "yearly.overview",
+    `rating=${rating}`,
+    rating,
+    ctx.recent?.get("yearly.overview"),
+  );
 
   // Sade Sati phases: contiguous day-runs of Saturn in a modifier house,
   // grouped by phase label with display month ranges
@@ -560,10 +563,12 @@ function composeYearly(
   for (const area of YEAR_AREAS) {
     const agg = aggregateCategory(area.category, sign, snaps);
     const driver = driverFor(area.category, sign, snaps);
+    const slot = `yearly.${area.key}`;
     const pickedArea = ctx.pick(
-      `yearly.${area.key}`,
+      slot,
       `rating=${agg.rating}.driver=${driver}`,
       agg.rating,
+      ctx.recent?.get(slot),
     );
     yearAreas[area.key] = {
       text: pickedArea.text,

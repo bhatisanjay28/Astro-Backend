@@ -157,6 +157,32 @@ describe("compose weekly/monthly (real ephemeris)", () => {
     expect(weekly.lucky?.number).toBeGreaterThan(0);
   });
 
+  test("weekly areas avoid variants served for the previous week's readings", () => {
+    const previous = composeHoroscope({
+      period: "weekly",
+      sign: "aries",
+      dateKey: "2026-11-23",
+      snaps: weekSnaps,
+      ctx: stubCtx("en"),
+    });
+    const current = composeHoroscope({
+      period: "weekly",
+      sign: "aries",
+      dateKey: "2026-11-30",
+      snaps: weekSnaps.map((_, i) => fabSnap({}, istStartOfDay(addDays("2026-11-30", i)))),
+      ctx: {
+        lang: "en",
+        recent: new Map(Object.keys(previous.variants ?? {}).map((slot) => [slot, [1000]])),
+        pick: (slot, _condition, _rating, recent) => ({
+          text: `${slot} ${recent?.includes(1000) ? "new" : "repeated"}`,
+          source: "fallback",
+          variantNo: recent?.includes(1000) ? 1001 : 1000,
+        }),
+      },
+    });
+    expect(Object.values(current.variants ?? {})).toEqual(Array(7).fill(1001));
+  });
+
   const monthSnaps = Array.from({ length: 30 }, (_, i) =>
     snapshotAt(new Date(`${addDays("2026-11-01", i)}T00:05:00+05:30`)),
   );
