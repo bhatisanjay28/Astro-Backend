@@ -11,11 +11,11 @@
  */
 import { Hono } from "hono";
 import { computePanchang } from "../../engine";
+import { civilDateInZone, isCivilDate } from "../../engine/civil-date";
+import { activePanchangLimbs, type Panchang, VedicDayUnavailable } from "../../engine/panchang";
 import type { AppEnv } from "../../env";
 import { localizeNames } from "../../lib/localize";
 import { getCachedPanchang, storePanchang } from "../../lib/panchang-cache";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function badRequest(c: any, message: string, details?: unknown) {
   return c.json({ error: { code: "validation_error", message, details } }, 400);
@@ -23,12 +23,15 @@ function badRequest(c: any, message: string, details?: unknown) {
 
 export const panchangRoute = new Hono<AppEnv>();
 
+panchangRoute.onError((error, c) => {
+  if (!(error instanceof VedicDayUnavailable)) throw error;
+  return c.json({ error: { code: "vedic_day_unavailable", message: error.message } }, 422);
+});
+
 panchangRoute.get("/panchang", async (c) => {
   const q = c.req.query();
-  const date = q.date ?? new Date().toISOString().slice(0, 10);
-
-  if (!DATE_RE.test(date)) {
-    return badRequest(c, "date must be YYYY-MM-DD", { received: date });
+  if (q.date !== undefined && !isCivilDate(q.date)) {
+    return badRequest(c, "date must be a valid calendar date in YYYY-MM-DD", { received: q.date });
   }
 
   const lat = q.lat !== undefined ? Number(q.lat) : undefined;
@@ -74,12 +77,20 @@ panchangRoute.get("/panchang", async (c) => {
     if (!city) {
       return c.json({ error: { code: "not_found", message: `Unknown city: ${q.city}` } }, 404);
     }
+    const now = new Date();
+    const today = civilDateInZone(now, city.timezone);
+    const date = q.date ?? today;
     const creds = { url: supabaseUrl, key: serviceKey };
     const lang = q.lang;
     const cached = await getCachedPanchang(creds, city.id, date);
     if (cached) {
+      const payload = cached.payload as unknown as Panchang;
+      const data =
+        date === today
+          ? { ...payload, active: activePanchangLimbs(payload, now.toISOString()) }
+          : payload;
       return c.json({
-        data: localizeNames(cached.payload, lang),
+        data: localizeNames(data, lang),
         meta: { cache: "hit", computed_at: cached.computedAt },
       });
     }
@@ -122,6 +133,7 @@ panchangRoute.get("/panchang", async (c) => {
     return badRequest(c, "tz must be a valid IANA timezone", { received: tz });
   }
 
+  const date = q.date ?? civilDateInZone(new Date(), tz);
   const data = computePanchang({ date, latitude: lat, longitude: lng, timezone: tz });
   return c.json({ data: localizeNames(data, q.lang) });
 });

@@ -7,14 +7,16 @@
  *  - Amanta month = new-moon → new-moon, named by the SOLAR SIGN of the Sun at
  *    the new moon that STARTS it: Pisces→Chaitra, Aries→Vaisakha, … Libra→Kartika
  *    (name index = (signIndex + 1) % 12).
- *  - Adhika (leap) month: the current Amanta month is a leap month when the
- *    solar sign at its starting new moon equals the sign at the previous one.
+ *  - Adhika (leap) month: a lunation has no sidereal solar ingress when the
+ *    solar sign is the same at its starting and ending new moons. It is the
+ *    first of the two lunations with the same name.
  *  - Purnimanta (North Indian) month: same as Amanta during Shukla paksha
- *    (tithi 1..15), next month during Krishna paksha (tithi 16..30).
+ *    (tithi 1..15) and throughout an Adhika month. Otherwise, during Krishna
+ *    paksha (tithi 16..30), use the following month name.
  *  - Vikram Samvat: Gregorian year + 57 after Chaitra Shukla 1 (new moon with
  *    Sun in Pisces), + 56 before it. Shaka: −78 / −79 on the same boundary.
- *  - Kshaya (skipped month): a solar sign jump of 2 between consecutive new
- *    moons — rare; flagged in a comment, naming follows the simple rule.
+ *  - Kshaya (skipped month): the rare regional naming rules for a two-sign
+ *    jump between consecutive new moons are outside these naming rules.
  */
 import { SearchMoonPhase } from "astronomy-engine";
 import { sunSiderealLon } from "./bodies";
@@ -60,13 +62,9 @@ export function newMoonBefore(date: Date): Date {
   return nm;
 }
 
-/** New moon immediately preceding `monthStart` (search a full synodic window back). */
-function newMoonBeforeMonth(monthStart: Date): Date {
-  const nm = SearchMoonPhase(
-    0,
-    new Date(monthStart.getTime() - (SYNODIC_MONTH_DAYS + 1.5) * DAY_MS),
-    34,
-  )?.date;
+/** Start a day after the current new moon to find the next one. */
+function newMoonAfterMonthStart(monthStart: Date): Date {
+  const nm = SearchMoonPhase(0, new Date(monthStart.getTime() + DAY_MS), 32)?.date;
   if (!nm) throw new Error("new_moon_not_found");
   return nm;
 }
@@ -94,18 +92,13 @@ function chaitraOneStart(year: number): Date {
  */
 export function hinduCalendar(date: Date, tithiIndex: number): HinduMonthInfo {
   const monthStart = newMoonBefore(date);
-  const prevStart = newMoonBeforeMonth(monthStart);
-
   const signAtStart = solarSignSidereal(monthStart);
-  const signAtPrev = solarSignSidereal(prevStart);
-
+  const signAtEnd = solarSignSidereal(newMoonAfterMonthStart(monthStart));
   const amantaIdx = (signAtStart + 1) % 12;
-  const adhika = signAtStart === signAtPrev;
-  // NOTE (kshaya): if (signAtStart − signAtPrev + 12) % 12 === 2 a month is
-  // skipped in this year — naming keeps the simple rule (documented in README).
+  const adhika = signAtStart === signAtEnd;
 
   const isShukla = tithiIndex < 15;
-  const purnimantaIdx = isShukla ? amantaIdx : (amantaIdx + 1) % 12;
+  const purnimantaIdx = isShukla || adhika ? amantaIdx : (amantaIdx + 1) % 12;
 
   const year = date.getUTCFullYear();
   const newYear = chaitraOneStart(year);

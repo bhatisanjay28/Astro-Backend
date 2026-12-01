@@ -13,12 +13,12 @@ import {
   elongation,
   moonRiseSet,
   moonSiderealLon,
-  type RiseSet,
   sunMoonSumSidereal,
   sunRiseSet,
   sunSiderealLon,
 } from "./bodies";
 import { type ChoghadiyaSlot, choghadiyaDay } from "./choghadiya";
+import { civilDateInZone, civilDayStart, shiftCivilDate } from "./civil-date";
 import { findWrappedCrossing, nextCrossing } from "./finders";
 import { hinduCalendar, type LocalizedName } from "./hinduCalendar";
 import { type HoraSlot, horaDay } from "./hora";
@@ -104,7 +104,7 @@ export interface Panchang {
   engine_version: string;
 }
 
-export const ENGINE_VERSION = "1.5.0-s24"; // S24: bilingual limb names
+export const ENGINE_VERSION = "1.6.0";
 
 const DAY_MS = 86400000;
 const DEG_PER_DAY_ELONGATION = 10; // true ≈ 12.2 — keep below for safe search hops
@@ -115,39 +115,34 @@ function iso(d: Date): string {
   return d.toISOString();
 }
 
-/** Local midnight of `dateISO` in an IANA timezone (works on Workers/Bun). */
-function zonedStartOfDay(dateISO: string, timezone: string): Date {
-  // Find the UTC instant whose local date/time in `timezone` is 00:00:00 on dateISO.
-  // Strategy: probe with offsets until local formatting matches — robust across DST.
-  const parts = dateISO.split("-").map(Number);
-  const y = parts[0] ?? 1970;
-  const m = parts[1] ?? 1;
-  const d = parts[2] ?? 1;
-  let guess = Date.UTC(y, m - 1, d, 0, 0, 0); // assume UTC start
-  for (let i = 0; i < 3; i++) {
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
-    const parts = Object.fromEntries(
-      fmt.formatToParts(new Date(guess)).map((p) => [p.type, p.value]),
-    );
-    const localMinutes = Number(parts.hour) * 60 + Number(parts.minute) + Number(parts.second) / 60;
-    const targetMinutes = 0; // 00:00:00
-    const driftMin = localMinutes - targetMinutes;
-    // Also compare the local calendar date
-    const localDate = `${parts.year}-${parts.month}-${parts.day}`;
-    const dateDriftDays = localDate < dateISO ? 1 : localDate > dateISO ? -1 : 0;
-    if (driftMin === 0 && dateDriftDays === 0) break;
-    guess -= driftMin * 60000 + dateDriftDays * DAY_MS;
+export class VedicDayUnavailable extends Error {}
+
+export type PanchangLocation = { latitude: number; longitude: number; timezone: string };
+
+export function vedicDay(date: string, { latitude, longitude, timezone }: PanchangLocation) {
+  const start = civilDayStart(date, timezone);
+  const tomorrow = shiftCivilDate(date, 1);
+  const nextStart =
+    civilDayStart(tomorrow, timezone) ?? civilDayStart(shiftCivilDate(tomorrow, 1), timezone);
+  if (!start || !nextStart) throw new VedicDayUnavailable("Local civil date does not exist");
+
+  const sun = sunRiseSet(start, latitude, longitude);
+  const { rise: sunrise } = sun;
+  const { rise: nextSunrise } = sunRiseSet(nextStart, latitude, longitude);
+  if (
+    !sunrise ||
+    sunrise >= nextStart ||
+    !nextSunrise ||
+    civilDateInZone(nextSunrise, timezone) !== civilDateInZone(nextStart, timezone)
+  ) {
+    throw new VedicDayUnavailable("Sunrise is unavailable on the selected or following day");
   }
-  return new Date(guess);
+  const sunset =
+    sun.set && sun.set > sunrise ? sun.set : sunRiseSet(sunrise, latitude, longitude).set;
+  if (!sunset || sunset >= nextSunrise) {
+    throw new VedicDayUnavailable("Sunset is unavailable during the Vedic day");
+  }
+  return { sunrise, sunset, nextSunrise };
 }
 
 function weekdayOfSunrise(sunrise: Date, timezone: string): number {
@@ -235,41 +230,27 @@ export function pickActiveLimb(windows: LimbWindow[], now: Date): ActiveLimb {
   return { window: current, next };
 }
 
-export function computePanchang(input: {
-  date: string; // YYYY-MM-DD
-  latitude: number;
-  longitude: number;
-  timezone: string;
-  city?: { slug: string; name: string; name_hi?: string };
-  /** ISO instant to treat as "now" for active-limb picking (tests / replays). */
-  nowOverride?: string;
-  /** Epic 1.9 — which Amanta/Purnimanta month drives the `primary` display. */
-  month_system?: "amanta" | "purnimanta";
-}): Panchang {
+export function panchangTithiWindows(sunrise: Date, nextSunrise: Date): LimbWindow[] {
+  return limbWindows(elongation, sunrise, nextSunrise, 12, DEG_PER_DAY_ELONGATION, 30, (i) => ({
+    name: `${i <= 15 ? "Shukla" : "Krishna"} ${TITHIS[i - 1]}`,
+    name_hi: `${i <= 15 ? "शुक्ल" : "कृष्ण"} ${TITHIS_HI[i - 1] ?? TITHIS[i - 1]}`,
+  }));
+}
+
+export function computePanchang(
+  input: PanchangLocation & {
+    date: string; // YYYY-MM-DD
+    city?: { slug: string; name: string; name_hi?: string };
+    /** ISO instant to treat as "now" for active-limb picking (tests / replays). */
+    nowOverride?: string;
+    /** Epic 1.9 — which Amanta/Purnimanta month drives the `primary` display. */
+    month_system?: "amanta" | "purnimanta";
+  },
+): Panchang {
   const { date, latitude, longitude, timezone, city } = input;
-  const dayStart = zonedStartOfDay(date, timezone);
-
-  const sun1 = sunRiseSet(dayStart, latitude, longitude);
-  if (!sun1.rise) throw new Error("sunrise_not_found");
-  const sunrise = sun1.rise;
-  const sunset = sun1.set ?? new Date(sunrise.getTime() + DAY_MS / 2);
-  const sun2 = sunRiseSet(new Date(sunrise.getTime() + DAY_MS / 2), latitude, longitude);
-  const nextSunrise = sun2.rise ?? new Date(sunrise.getTime() + DAY_MS);
-
+  const { sunrise, sunset, nextSunrise } = vedicDay(date, input);
   const vaarIndex = weekdayOfSunrise(sunrise, timezone);
-
-  const tithi = limbWindows(
-    elongation,
-    sunrise,
-    nextSunrise,
-    12,
-    DEG_PER_DAY_ELONGATION,
-    30,
-    (i) => ({
-      name: `${i <= 15 ? "Shukla" : "Krishna"} ${TITHIS[i - 1]}`,
-      name_hi: `${i <= 15 ? "शुक्ल" : "कृष्ण"} ${TITHIS_HI[i - 1] ?? TITHIS[i - 1]}`,
-    }),
-  );
+  const tithi = panchangTithiWindows(sunrise, nextSunrise);
   const nakshatra = limbWindows(
     moonSiderealLon,
     sunrise,
@@ -328,16 +309,16 @@ export function computePanchang(input: {
     };
   };
 
-  // Abhijit: 1/8-day window centered on solar noon; Brahma: 14th–15th muhurta before sunrise
+  // Abhijit is the eighth of 15 equal daylight muhurtas.
   const noon = new Date((sunrise.getTime() + sunset.getTime()) / 2);
-  const halfSeg = daySpan / 16;
+  const halfSeg = daySpan / 30;
   const abhijit: Segment = {
     name: "Abhijit Muhurat",
     name_hi: "अभिजीत मुहूर्त",
     start: iso(new Date(noon.getTime() - halfSeg)),
     end: iso(new Date(noon.getTime() + halfSeg)),
     verified: true,
-    source: "Middle 1/8 muhurta window centred on solar noon — standard definition",
+    source: "Eighth of 15 equal daylight muhurtas, centred between sunrise and sunset",
   };
   const brahma: Segment = {
     name: "Brahma Muhurta",
@@ -348,7 +329,7 @@ export function computePanchang(input: {
     source: "2 muhurtas (96→48 min) before sunrise — standard definition",
   };
 
-  const moon: RiseSet = moonRiseSet(sunrise, latitude, longitude);
+  const moon = moonRiseSet(sunrise, latitude, longitude);
 
   // Epic 1.7 — Hindu month/paksha/Samvat anchored at sunrise; Choghadiya + Hora
   const tithiAtSunrise = Math.floor((((elongation(sunrise) % 360) + 360) % 360) / 12) % 30;
@@ -359,15 +340,11 @@ export function computePanchang(input: {
 
   // Epic 9.3 (D12) — active limbs: real "now" when the queried date IS today
   // in the city timezone; otherwise a deterministic in-day instant (sunrise).
-  const nowInstant =
-    input.nowOverride ?? (isTodayInTz(date, timezone) ? iso(new Date()) : iso(sunrise));
-  const active: ActiveLimbs = {
-    as_of: nowInstant,
-    tithi: pickActiveLimb(tithi, new Date(nowInstant)),
-    nakshatra: pickActiveLimb(nakshatra, new Date(nowInstant)),
-    yoga: pickActiveLimb(yoga, new Date(nowInstant)),
-    karana: pickActiveLimb(karana, new Date(nowInstant)),
-  };
+  const now = new Date();
+  const active = activePanchangLimbs(
+    { tithi, nakshatra, yoga, karana },
+    input.nowOverride ?? iso(civilDateInZone(now, timezone) === date ? now : sunrise),
+  );
 
   return {
     ...(city ? { city } : {}),
@@ -384,8 +361,8 @@ export function computePanchang(input: {
     gulika: segToObj(tables.gulika, "Gulika"),
     abhijit,
     brahma_muhurta: brahma,
-    moonrise: moon.rise ? iso(moon.rise) : null,
-    moonset: moon.set ? iso(moon.set) : null,
+    moonrise: moon.rise && moon.rise < nextSunrise ? iso(moon.rise) : null,
+    moonset: moon.set && moon.set < nextSunrise ? iso(moon.set) : null,
     hindu_month: {
       amanta,
       purnimanta,
@@ -402,13 +379,55 @@ export function computePanchang(input: {
   };
 }
 
-/** Is `date` (YYYY-MM-DD) today in `timezone`? */
-function isTodayInTz(date: string, timezone: string): boolean {
-  const fmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  return fmt.format(new Date()) === date; // en-CA → YYYY-MM-DD
+export function activePanchangLimbs(
+  limbs: Pick<Panchang, "tithi" | "nakshatra" | "yoga" | "karana">,
+  asOf: string,
+): ActiveLimbs {
+  const instant = new Date(asOf);
+  return {
+    as_of: asOf,
+    tithi: pickActiveLimb(limbs.tithi, instant),
+    nakshatra: pickActiveLimb(limbs.nakshatra, instant),
+    yoga: pickActiveLimb(limbs.yoga, instant),
+    karana: pickActiveLimb(limbs.karana, instant),
+  };
+}
+
+/** Dharmasindhu's Chaturthi rule. Select a single day for the whole tithi. */
+export function observesMoonriseChaturthi(
+  date: string,
+  location: PanchangLocation,
+  amantaMonth: string,
+): boolean {
+  const inspect = (candidate: string) => {
+    try {
+      const { sunrise, nextSunrise } = vedicDay(candidate, location);
+      const window = limbWindows(
+        elongation,
+        sunrise,
+        nextSunrise,
+        12,
+        DEG_PER_DAY_ELONGATION,
+        30,
+        () => ({ name: "" }),
+      ).find(({ index }) => index === 19);
+      if (!window) return null;
+      const start = Date.parse(window.start);
+      const end = Date.parse(window.end);
+      const month = hinduCalendar(new Date((start + end) / 2), 18);
+      if (month.adhika || month.amanta.name !== amantaMonth) return null;
+      const rise = moonRiseSet(sunrise, location.latitude, location.longitude).rise?.getTime();
+      return { date: candidate, atMoonrise: rise !== undefined && rise >= start && rise < end };
+    } catch (error) {
+      if (error instanceof VedicDayUnavailable) return null;
+      throw error;
+    }
+  };
+  const current = inspect(date);
+  if (!current) return false;
+  const overlapping = [-2, -1, 0, 1, 2]
+    .map((offset) => (offset === 0 ? current : inspect(shiftCivilDate(date, offset))))
+    .filter((candidate) => candidate !== null);
+  const selected = overlapping.find(({ atMoonrise }) => atMoonrise) ?? overlapping.at(-1);
+  return selected?.date === date;
 }

@@ -22,11 +22,12 @@ no environment access. The backend routes call it; nothing else does.
 **Validated against (see `test/engine.test.ts`, `test/kundli.test.ts`,
 `test/calculators.test.ts`):**
 
-1. **Ayanamsha** vs published Lahiri tables: 2026 ≈ 24°14′ ✓ (±0.08°), 1950 ≈ 23°09′ ✓.
-   Method: linear precession from the J2000 anchor 23°51′11″ @ 50.2564″/yr.
-   Known limit: ±0.5′ vs full tables across 1900–2100 — adequate for display;
-   table interpolation is the upgrade path if arc-minute fidelity is demanded.
-2. **Sankranti anchor**: sun enters sidereal Capricorn on 2026-01-14/15 IST ✓.
+1. **Ayanamsha** uses the Indian Astronomical Ephemeris Lahiri epoch, IAU P03
+   precession and nutation in longitude. The offset and apparent planetary
+   longitudes use the same true equinox. [Lahiri epoch reference](https://www.astro.com/swisseph-download/doc/swisseph.pdf#page=93)
+2. **Solar ingress** matches all 13 entries in the 1948 Saka IMD reference to
+   within one minute. See `test/festival-reference.test.ts`.
+   [IMD transits](https://packolkata.imd.gov.in/panchang/en/transist_rasis)
 3. **Elongation** cross-checked against astronomy-engine's own new/full-moon search
    instants (±0.5°) ✓.
 4. **Sunrise**: Delhi 2026-01-01 → 07:13 IST (published almanacs: 07:12–07:14) ✓.
@@ -47,9 +48,10 @@ no environment access. The backend routes call it; nothing else does.
 - Mean (not true) lunar node — the traditional convention; true-node is a config
   option if the Jyotishi review prefers it.
 
-**Determinism & caching:** everything is a pure function of (time, coordinates) →
-panchang/kundli responses are cacheable per (city, date). `engine_version` is stamped
-on every response.
+**Caching.** Panchang's rise/set events and limb windows are reusable per
+city, date and engine version. The API evaluates current limbs against the
+request time. Dated festivals carry their published India scope, while vrat
+rules use the city's sunrise, sunset or moonrise as required by each observance.
 
 ## Matching module (`matching.ts` — Epic 1.8, PRD §5.5)
 

@@ -228,9 +228,52 @@ describe("GET /api/v1/festivals (Epic 3.2b)", () => {
     expect(json.data.festivals[0]?.name).toBe("Diwali");
   });
 
+  it.each([
+    ["new-delhi", 28.614, 77.209, "Asia/Kolkata", "2026-10-29"],
+    ["mumbai", 19.076, 72.878, "Asia/Kolkata", "2026-10-29"],
+    ["new-york", 40.713, -74.006, "America/New_York", "2026-10-28"],
+    ["london", 51.507, -0.128, "Europe/London", "2026-10-29"],
+    ["new-delhi", 28.614, 77.209, "Asia/Kolkata", "2027-10-18"],
+  ])(
+    "resolves Karwa Chauth for %s on its local observance date",
+    async (slug, latitude, longitude, timezone, expected) => {
+      mockSupabase((path) => {
+        if (path.startsWith("festival_catalog_editions?")) return [];
+        if (path.startsWith("cities?slug=eq.")) {
+          expect(path).toContain(`slug=eq.${slug}&`);
+          return [{ latitude, longitude, timezone }];
+        }
+        expect(path).toContain("date.is.null,month_rule.not.is.null");
+        return [
+          {
+            date: null,
+            name: "Karwa Chauth",
+            name_hi: "करवा चौथ",
+            month_rule: { kind: "moonrise_chaturthi", amanta_month: "Ashwin" },
+            description: null,
+            is_sample: false,
+          },
+        ];
+      });
+      for (const offset of [-1, 0, 1]) {
+        const stamp = new Date(`${expected}T00:00:00Z`);
+        stamp.setUTCDate(stamp.getUTCDate() + offset);
+        const date = stamp.toISOString().slice(0, 10);
+        const city = slug === "new-delhi" ? "" : `&city=${slug}`;
+        const response = await app.request(`/api/v1/festivals?date=${date}${city}`, {}, BINDINGS);
+        expect(response.status).toBe(200);
+        const body = (await response.json()) as { data: { festivals: { name_hi: string }[] } };
+        expect(body.data.festivals.map(({ name_hi }) => name_hi)).toEqual(
+          offset === 0 ? ["करवा चौथ"] : [],
+        );
+      }
+    },
+  );
+
   it("400s on a bad date and 503s without creds", async () => {
     const bad = await app.request("/api/v1/festivals?date=junk", {}, BINDINGS);
     expect(bad.status).toBe(400);
+    expect((await app.request("/api/v1/festivals?date=2026-02-31", {}, BINDINGS)).status).toBe(400);
     const nocreds = await app.request("/api/v1/festivals?date=2026-11-08");
     expect(nocreds.status).toBe(503);
   });

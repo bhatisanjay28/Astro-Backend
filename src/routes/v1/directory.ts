@@ -4,6 +4,9 @@
  * Sample rows keep their is_sample flags (P8/P9).
  */
 import { Hono } from "hono";
+import { isCivilDate } from "../../engine/civil-date";
+import { observesMoonriseChaturthi } from "../../engine/panchang";
+import { createVratObserver, isVratRuleKind } from "../../engine/vrat-observances";
 import type { AppEnv } from "../../env";
 
 async function restGet<T>(
@@ -175,39 +178,114 @@ directoryRoute.get("/pujas/:slug", async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// GET /api/v1/festivals?date=YYYY-MM-DD — festivals/vrats for a day (Epic 3.2b,
-// PRD §5.3). Sample seed rows carry is_sample=true (P10); admin-managed later.
+// GET /api/v1/festivals?date=YYYY-MM-DD&city=slug
+// Dated entries and supported lunar rules share the same Supabase catalog.
 // ---------------------------------------------------------------------------
 
 directoryRoute.get("/festivals", async (c) => {
   const date = c.req.query("date");
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return c.json({ error: { code: "validation_error", message: "date must be YYYY-MM-DD" } }, 400);
+  if (!date || !isCivilDate(date)) {
+    return c.json(
+      {
+        error: {
+          code: "validation_error",
+          message: "date must be a valid calendar date in YYYY-MM-DD",
+        },
+      },
+      400,
+    );
   }
   const supabaseUrl = c.env?.SUPABASE_URL;
   const serviceKey = c.env?.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) return unavailable(c, "Festival data");
-  const rows = await restGet<{
+  type FestivalRow = {
     name: string;
     name_hi: string | null;
     date: string | null;
+    month_rule?: { kind?: string; amanta_month?: string } | null;
     description: string | null;
     is_sample: boolean;
-  }>(
-    supabaseUrl,
-    serviceKey,
-    `festivals?date=eq.${date}&select=name,name_hi,date,description,is_sample&order=name.asc`,
+    source_url?: string | null;
+    observance_scope?: string | null;
+  };
+  type Edition = { title: string; source_url: string; from_date: string; through_date: string };
+  const [rows, editions] = await Promise.all([
+    restGet<FestivalRow>(
+      supabaseUrl,
+      serviceKey,
+      `festivals?or=(date.eq.${date},and(date.is.null,month_rule.not.is.null))&select=name,name_hi,date,month_rule,description,is_sample,source_url,observance_scope&order=name.asc`,
+    ),
+    restGet<Edition>(
+      supabaseUrl,
+      serviceKey,
+      "festival_catalog_editions?select=title,source_url,from_date,through_date&order=through_date.desc",
+    ),
+  ]);
+  if (!rows.ok || !editions.ok) return failed(c, "Festival");
+  const publishedEdition = editions.rows.find(
+    (edition) => edition.from_date <= date && date <= edition.through_date,
   );
-  if (!rows.ok) return failed(c, "Festival");
+  const festivals = rows.rows.filter((row) => row.date === date);
+  const lunar = rows.rows.filter(
+    (row) =>
+      row.date === null &&
+      (isVratRuleKind(row.month_rule?.kind) ||
+        (row.month_rule?.kind === "moonrise_chaturthi" &&
+          typeof row.month_rule.amanta_month === "string")),
+  );
+  let localAvailable: boolean | null = null;
+  if (lunar.length) {
+    const slug = c.req.query("city") ?? "new-delhi";
+    const cities = await restGet<{ latitude: number; longitude: number; timezone: string }>(
+      supabaseUrl,
+      serviceKey,
+      `cities?slug=eq.${encodeURIComponent(slug)}&select=latitude,longitude,timezone&limit=1`,
+    );
+    if (!cities.ok) return failed(c, "Festival city");
+    const city = cities.rows[0];
+    if (!city) return c.json({ error: { code: "not_found", message: "Unknown city" } }, 404);
+    const observer = createVratObserver(date, city);
+    localAvailable = observer.available;
+    const observances = new Map<string, boolean>();
+    for (const festival of lunar) {
+      const rule = festival.month_rule;
+      if (
+        !rule ||
+        festivals.some((row) => row.observance_scope !== "IN" && row.name === festival.name)
+      )
+        continue;
+      const kind = rule.kind;
+      if (isVratRuleKind(kind)) {
+        if (observer.observes(kind)) festivals.push(festival);
+      } else if (rule.amanta_month && observer.available) {
+        const month = rule.amanta_month;
+        if (!observances.has(month))
+          observances.set(month, observesMoonriseChaturthi(date, city, month));
+        if (observances.get(month)) festivals.push(festival);
+      }
+    }
+  }
   return c.json({
     data: {
       date,
-      festivals: rows.rows.map((f) => ({
-        name: f.name,
-        name_hi: f.name_hi,
-        description: f.description ?? "",
-        is_sample: f.is_sample,
-      })),
+      calendar: publishedEdition ?? editions.rows[0] ?? null,
+      date_in_calendar: Boolean(publishedEdition),
+      local_calculation_available: localAvailable,
+      festivals: festivals
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((f) => ({
+          name: f.name,
+          name_hi: f.name_hi,
+          description: f.description ?? "",
+          is_sample: f.is_sample,
+          source_url: f.source_url ?? null,
+          scope:
+            f.date === null
+              ? "city_local"
+              : f.observance_scope === "IN"
+                ? "india_calendar"
+                : "dated",
+        })),
     },
   });
 });

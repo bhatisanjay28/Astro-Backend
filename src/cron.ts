@@ -1,9 +1,9 @@
 /** Cloudflare schedules warm the panchang cache and monitor horoscope publishing. */
 
 import { computePanchang } from "./engine";
+import { civilDateInZone } from "./engine/civil-date";
 import type { Bindings } from "./env";
 import { type GenerateResult, generateHoroscopes } from "./horoscope/generate";
-import { istDateKey } from "./horoscope/ist";
 import { runHoroscopeWatchdog, type WatchdogEnv } from "./horoscope/watchdog";
 import { pingFrontendDeployHook } from "./lib/deploy-hook";
 import { prunePanchangCache, storePanchang } from "./lib/panchang-cache";
@@ -29,9 +29,7 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
     return;
   }
   const creds: SupabaseCreds = { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY };
-  // IST calendar date — never raw toISOString (ist.ts rule); harmless at the
-  // 05:45 IST schedule but aligned so a schedule move can never drift it.
-  const today = istDateKey(new Date());
+  const now = new Date();
 
   const res = await rest(
     creds,
@@ -56,6 +54,7 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
     await Promise.all(
       cities.slice(i, i + chunk).map(async (city) => {
         try {
+          const today = civilDateInZone(now, city.timezone);
           const payload = computePanchang({
             date: today,
             latitude: city.latitude,
@@ -73,7 +72,7 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
   }
   const pruned = await prunePanchangCache(creds);
   console.log(
-    `[cron] panchang warm: ${warmed}/${cities.length} cities for ${today}; prune ${pruned ? "ok" : "failed"}`,
+    `[cron] panchang warm: ${warmed}/${cities.length} cities for their local dates; prune ${pruned ? "ok" : "failed"}`,
   );
 }
 

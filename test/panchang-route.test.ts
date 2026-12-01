@@ -1,5 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, setSystemTime } from "bun:test";
 import app from "../src/app";
+import { civilDateInZone } from "../src/engine/civil-date";
 
 describe("GET /api/v1/panchang (coords mode)", () => {
   it("returns contract envelope with panchang for Delhi on a date", async () => {
@@ -26,10 +27,52 @@ describe("GET /api/v1/panchang (coords mode)", () => {
   });
 
   it("defaults to today when date omitted", async () => {
-    const res = await app.request("/api/v1/panchang?lat=28.6139&lng=77.209&tz=Asia/Kolkata");
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { date: string } };
-    expect(body.data.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    setSystemTime(new Date("2026-10-29T01:00:00Z"));
+    try {
+      const res = await app.request("/api/v1/panchang?lat=40.713&lng=-74.006&tz=America/New_York");
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { data: { date: string } };
+      expect(body.data.date).toBe("2026-10-28");
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  it.each([
+    ["2026-10-28", 40.713, -74.006, "America/New_York", "2026-10-28T11:21"],
+    ["2026-03-08", 23.114, -82.367, "America/Havana", "2026-03-08T11:44"],
+  ])(
+    "returns the correct sunrise for %s including across a local midnight DST gap",
+    async (date, lat, lng, tz, expected) => {
+      const response = await app.request(
+        `/api/v1/panchang?date=${date}&lat=${lat}&lng=${lng}&tz=${tz}`,
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: {
+          vedic_day: { sunrise: string };
+          moonrise: string | null;
+        };
+      };
+      expect(data.vedic_day.sunrise.startsWith(expected)).toBe(true);
+      expect(civilDateInZone(new Date(data.vedic_day.sunrise), tz)).toBe(date);
+    },
+  );
+
+  it("reports unavailable instead of inventing a sunrise for skipped and polar days", async () => {
+    for (const query of [
+      "date=2011-12-30&lat=-13.84&lng=-171.75&tz=Pacific/Apia",
+      "date=2026-12-01&lat=69.65&lng=18.96&tz=Europe/Oslo",
+    ]) {
+      const response = await app.request(`/api/v1/panchang?${query}`);
+      expect(response.status).toBe(422);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+        "vedic_day_unavailable",
+      );
+    }
+    expect(
+      (await app.request("/api/v1/panchang?date=2026-02-31&lat=51&lng=0&tz=Europe/London")).status,
+    ).toBe(400);
   });
 
   it("rejects malformed date", async () => {

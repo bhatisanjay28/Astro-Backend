@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
 import app from "../src/app";
-import { ENGINE_VERSION } from "../src/engine/panchang";
+import { computePanchang, ENGINE_VERSION, type Panchang } from "../src/engine/panchang";
 
 /**
  * Epic 3.1b — panchang_cache write-through: city-mode reads hit the cache
@@ -89,6 +89,31 @@ describe("panchang cache write-through", () => {
     expect(body.meta.cache).toBe("hit");
     expect(body.meta.computed_at).toBe("2026-11-19T00:00:00Z");
     expect(body.data.cached).toBe(true);
+  });
+
+  it("refreshes current-day active limbs on a cache hit without rewriting the cache", async () => {
+    const morning = "2026-10-29T03:00:00Z";
+    const current = "2026-10-29T17:00:00.000Z";
+    const cached = computePanchang({ ...CITY[0]!, date: "2026-10-29", nowOverride: morning });
+    let wrote = false;
+    mockSupabase((url, init) => {
+      if (url.includes("/rest/v1/cities?")) return json(CITY);
+      if (init?.method === "POST") wrote = true;
+      return json([{ payload: cached, engine_version: ENGINE_VERSION, computed_at: morning }]);
+    });
+    setSystemTime(new Date(current));
+    try {
+      const response = await app.request("/api/v1/panchang?city=new-delhi", {}, BINDINGS);
+      expect(response.status).toBe(200);
+      const { data, meta } = (await response.json()) as { data: Panchang; meta: { cache: string } };
+      expect(meta.cache).toBe("hit");
+      expect(data.active.as_of).toBe(current);
+      expect(cached.active.tithi.window?.name).toBe("Krishna Chaturthi");
+      expect(data.active.tithi.window?.name).toBe("Krishna Panchami");
+      expect(wrote).toBe(false);
+    } finally {
+      setSystemTime();
+    }
   });
 
   it("S24: a cache row from an older engine version is treated as a miss (bilingual names)", async () => {

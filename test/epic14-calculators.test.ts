@@ -281,7 +281,9 @@ describe("QB-06/07 sade-sati dip tolerance + dhaiya", () => {
     expect([0, 1, 11]).not.toContain(duringDip.saturn_offset_from_moon);
     expect(duringDip.in_sade_sati).toBe(true); // window still stands
     expect(duringDip.phase).toBe(1);
-    expect(duringDip.current?.start.slice(0, 10)).toBe("2027-06-02");
+    // The corrected true Lahiri crossing is June 3 UTC as well as in India.
+    // https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?year=2027
+    expect(duringDip.current?.start.slice(0, 10)).toBe("2027-06-03");
     const afterReentry = sadeSati(natal, new Date("2028-04-01T00:00:00Z"));
     expect(afterReentry.in_sade_sati).toBe(true);
   });
@@ -332,7 +334,7 @@ describe("QB-06/07 sade-sati dip tolerance + dhaiya", () => {
     );
     expect(r.phase_windows.length).toBeGreaterThan(1);
     expect(r.phase_windows[0]?.phase).toBe(1);
-    expect(r.phase_windows[0]?.start.slice(0, 10)).toBe("2027-06-02");
+    expect(r.phase_windows[0]?.start.slice(0, 10)).toBe("2027-06-03");
     for (let i = 1; i < r.phase_windows.length; i++) {
       expect(r.phase_windows[i]?.start).toBe(r.phase_windows[i - 1]?.end);
     }
