@@ -16,6 +16,7 @@ import { activePanchangLimbs, type Panchang, VedicDayUnavailable } from "../../e
 import type { AppEnv } from "../../env";
 import { localizeNames } from "../../lib/localize";
 import { getCachedPanchang, storePanchang } from "../../lib/panchang-cache";
+import { parsePanchangLocation } from "../../lib/panchang-location";
 
 function badRequest(c: any, message: string, details?: unknown) {
   return c.json({ error: { code: "validation_error", message, details } }, 400);
@@ -33,10 +34,6 @@ panchangRoute.get("/panchang", async (c) => {
   if (q.date !== undefined && !isCivilDate(q.date)) {
     return badRequest(c, "date must be a valid calendar date in YYYY-MM-DD", { received: q.date });
   }
-
-  const lat = q.lat !== undefined ? Number(q.lat) : undefined;
-  const lng = q.lng !== undefined ? Number(q.lng) : undefined;
-  const tz = q.tz;
 
   if (q.city) {
     const supabaseUrl = c.env?.SUPABASE_URL;
@@ -111,29 +108,14 @@ panchangRoute.get("/panchang", async (c) => {
     return c.json({ data: localizeNames(data, lang), meta: { cache: "miss" } });
   }
 
-  if (lat === undefined || lng === undefined || !tz) {
+  const location = parsePanchangLocation(q.lat, q.lng, q.tz);
+  if (!location) {
     return badRequest(
       c,
-      "Provide either ?city={slug} or ?lat&lng&tz (plus optional ?date=YYYY-MM-DD)",
+      "Provide a city or valid latitude [-90,90], longitude [-180,180], and IANA timezone",
     );
   }
-  if (
-    !Number.isFinite(lat) ||
-    lat < -90 ||
-    lat > 90 ||
-    !Number.isFinite(lng) ||
-    lng < -180 ||
-    lng > 180
-  ) {
-    return badRequest(c, "lat must be in [-90,90] and lng in [-180,180]");
-  }
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-  } catch {
-    return badRequest(c, "tz must be a valid IANA timezone", { received: tz });
-  }
-
-  const date = q.date ?? civilDateInZone(new Date(), tz);
-  const data = computePanchang({ date, latitude: lat, longitude: lng, timezone: tz });
+  const date = q.date ?? civilDateInZone(new Date(), location.timezone);
+  const data = computePanchang({ date, ...location });
   return c.json({ data: localizeNames(data, q.lang) });
 });

@@ -277,4 +277,40 @@ describe("GET /api/v1/festivals (Epic 3.2b)", () => {
     const nocreds = await app.request("/api/v1/festivals?date=2026-11-08");
     expect(nocreds.status).toBe(503);
   });
+
+  it("uses a provider place's coordinates for local rules without a city lookup", async () => {
+    mockSupabase((path) => {
+      if (path.startsWith("festival_catalog_editions?")) return [];
+      expect(path).toStartWith("festivals?");
+      return [
+        {
+          date: null,
+          name: "Karwa Chauth",
+          name_hi: "करवा चौथ",
+          month_rule: { kind: "moonrise_chaturthi", amanta_month: "Ashwin" },
+          description: null,
+          is_sample: false,
+        },
+      ];
+    });
+    const coordinates = "&lat=40.713&lng=-74.006&tz=America%2FNew_York";
+    const path = "/api/v1/festivals?date=";
+    const local = await app.request(path + "2026-10-28" + coordinates, {}, BINDINGS);
+    const nextDay = await app.request(path + "2026-10-29" + coordinates, {}, BINDINGS);
+    expect(await local.json()).toMatchObject({
+      data: { local_calculation_available: true, festivals: [{ name: "Karwa Chauth" }] },
+    });
+    expect(await nextDay.json()).toMatchObject({ data: { festivals: [] } });
+  });
+
+  it.each([
+    "&lat=0",
+    "&lat=&lng=0&tz=UTC",
+    "&lat=91&lng=0&tz=UTC",
+    "&lat=0&lng=0&tz=Not%2FA_Zone",
+    "&city=new-delhi&lat=0&lng=0&tz=UTC",
+  ])("rejects invalid or ambiguous location %s", async (query) => {
+    const res = await app.request("/api/v1/festivals?date=2026-11-08" + query, {}, BINDINGS);
+    expect(res.status).toBe(400);
+  });
 });

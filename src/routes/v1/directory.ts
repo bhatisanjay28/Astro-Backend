@@ -5,9 +5,10 @@
  */
 import { Hono } from "hono";
 import { isCivilDate } from "../../engine/civil-date";
-import { observesMoonriseChaturthi } from "../../engine/panchang";
+import { observesMoonriseChaturthi, type PanchangLocation } from "../../engine/panchang";
 import { createVratObserver, isVratRuleKind } from "../../engine/vrat-observances";
 import type { AppEnv } from "../../env";
+import { parsePanchangLocation } from "../../lib/panchang-location";
 
 async function restGet<T>(
   url: string,
@@ -179,6 +180,7 @@ directoryRoute.get("/pujas/:slug", async (c) => {
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/festivals?date=YYYY-MM-DD&city=slug
+// GET /api/v1/festivals?date=YYYY-MM-DD&lat=...&lng=...&tz=...
 // Dated entries and supported lunar rules share the same Supabase catalog.
 // ---------------------------------------------------------------------------
 
@@ -197,6 +199,20 @@ directoryRoute.get("/festivals", async (c) => {
   }
   const supabaseUrl = c.env?.SUPABASE_URL;
   const serviceKey = c.env?.SUPABASE_SERVICE_ROLE_KEY;
+  const { city: slug, lat, lng, tz } = c.req.query();
+  const coordinatesRequested = lat !== undefined || lng !== undefined || tz !== undefined;
+  let location: PanchangLocation | null = null;
+  if (coordinatesRequested) {
+    location = parsePanchangLocation(lat, lng, tz);
+    if (!location || slug !== undefined) {
+      return c.json(
+        {
+          error: { code: "validation_error", message: "Provide a city or valid lat, lng, and tz" },
+        },
+        400,
+      );
+    }
+  }
   if (!supabaseUrl || !serviceKey) return unavailable(c, "Festival data");
   type FestivalRow = {
     name: string;
@@ -235,16 +251,17 @@ directoryRoute.get("/festivals", async (c) => {
   );
   let localAvailable: boolean | null = null;
   if (lunar.length) {
-    const slug = c.req.query("city") ?? "new-delhi";
-    const cities = await restGet<{ latitude: number; longitude: number; timezone: string }>(
-      supabaseUrl,
-      serviceKey,
-      `cities?slug=eq.${encodeURIComponent(slug)}&select=latitude,longitude,timezone&limit=1`,
-    );
-    if (!cities.ok) return failed(c, "Festival city");
-    const city = cities.rows[0];
-    if (!city) return c.json({ error: { code: "not_found", message: "Unknown city" } }, 404);
-    const observer = createVratObserver(date, city);
+    if (!location) {
+      const cities = await restGet<PanchangLocation>(
+        supabaseUrl,
+        serviceKey,
+        `cities?slug=eq.${encodeURIComponent(slug ?? "new-delhi")}&select=latitude,longitude,timezone&limit=1`,
+      );
+      if (!cities.ok) return failed(c, "Festival city");
+      location = cities.rows[0] ?? null;
+      if (!location) return c.json({ error: { code: "not_found", message: "Unknown city" } }, 404);
+    }
+    const observer = createVratObserver(date, location);
     localAvailable = observer.available;
     const observances = new Map<string, boolean>();
     for (const festival of lunar) {
@@ -260,7 +277,7 @@ directoryRoute.get("/festivals", async (c) => {
       } else if (rule.amanta_month && observer.available) {
         const month = rule.amanta_month;
         if (!observances.has(month))
-          observances.set(month, observesMoonriseChaturthi(date, city, month));
+          observances.set(month, observesMoonriseChaturthi(date, location, month));
         if (observances.get(month)) festivals.push(festival);
       }
     }
