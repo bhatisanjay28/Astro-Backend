@@ -9,7 +9,7 @@
  * "missing" bucket is whichever date_key the route actually asks for today.
  */
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { addDays, istDateKey } from "../src/horoscope/ist";
+import { addDays, istDateKey, periodDateKey } from "../src/horoscope/ist";
 import { rest, type SupabaseCreds } from "../src/lib/supabase";
 import { horoscopeRoute } from "../src/routes/v1/horoscope";
 
@@ -114,7 +114,7 @@ describe("stale-fallback ladder (S23: never a wrong date)", () => {
   });
 
   it("weekly missing too → latest earlier weekly window, same honest flags", async () => {
-    const monday = servedKey; // any earlier key works — the mock is format-agnostic
+    const monday = addDays(periodDateKey("weekly", new Date()), -7);
     installHoroscopeBackend([{ dateKey: monday, period: "weekly", signs: ["taurus"] }], monday);
     const res = await get("period=weekly&lang=en&sign=taurus");
     expect(res.status).toBe(200);

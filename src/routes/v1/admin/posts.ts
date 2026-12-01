@@ -251,7 +251,10 @@ adminPostsRoute.get("/admin/posts", async (c) => {
   } else if (["draft", "published", "archived"].includes(status)) {
     params.set("status", `eq.${status}`);
   }
-  if (q.q) params.set("title", `ilike.*${encodeURIComponent(q.q)}*`);
+  // PostgREST ANDs the title filters. URLSearchParams encodes each term once.
+  for (const term of (q.q ?? "").trim().split(/\s+/u).filter(Boolean)) {
+    params.append("title", `ilike.%${term.replace(/[\\%_]/g, "\\$&")}%`);
+  }
   if (q.lang === "en" || q.lang === "hi") params.set("lang", `eq.${q.lang}`);
   if (q.category_id && UUID_RE.test(q.category_id)) {
     params.set("category_id", `eq.${q.category_id}`);

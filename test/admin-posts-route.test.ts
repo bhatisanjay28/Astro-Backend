@@ -99,6 +99,24 @@ describe("GET /api/v1/admin/posts", () => {
     expect(seen).toContain("publish_at=gt.");
   });
 
+  it("matches every title term, keeping Hindi text and literal LIKE characters", async () => {
+    let filters = new URLSearchParams();
+    mockSupabase((url) => {
+      if (url.includes("/rest/v1/blog_posts?")) {
+        const params = new URL(url).searchParams;
+        if (params.has("limit")) filters = params;
+        return json([], 200, { "content-range": "0-0/0" });
+      }
+      return identityOk(url);
+    });
+    const query = new URLSearchParams({ q: "  ग्रह  गोचर  100%_ ", lang: "hi", deleted: "true" });
+    const res = await app.request(`/api/v1/admin/posts?${query}`, authed(), BINDINGS);
+    expect(res.status).toBe(200);
+    expect(filters.getAll("title")).toEqual(["ilike.%ग्रह%", "ilike.%गोचर%", "ilike.%100\\%\\_%"]);
+    expect(filters.get("lang")).toBe("eq.hi");
+    expect(filters.get("deleted_at")).toBe("not.is.null");
+  });
+
   it("unknown category filter short-circuits to an empty page", async () => {
     mockSupabase((url) => {
       if (url.includes("blog_categories?slug=eq.no-such")) return json([]);
