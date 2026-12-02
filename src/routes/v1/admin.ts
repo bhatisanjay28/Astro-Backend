@@ -18,6 +18,7 @@ import { adminBlocksRoute } from "./admin/blocks";
 import { adminCatalogRoute } from "./admin/catalog";
 import { adminHoroscopesRoute } from "./admin/horoscopes";
 import { adminInboxRoute } from "./admin/inbox";
+import { adminLearnRoute } from "./admin/learn";
 import { adminMediaRoute } from "./admin/media";
 import { adminOpsRoute } from "./admin/ops";
 import { adminPostsRoute } from "./admin/posts";
@@ -69,6 +70,8 @@ const CATALOG_MAP = {
 
 adminRoute.use("/admin/posts", requireCapabilityFor({ GET: "posts.read", ...WRITE_POSTS }));
 adminRoute.use("/admin/posts/*", requireCapabilityFor({ GET: "posts.read", ...WRITE_POSTS }));
+adminRoute.use("/admin/learn", requireCapabilityFor({ GET: "posts.read", ...WRITE_POSTS }));
+adminRoute.use("/admin/learn/*", requireCapabilityFor({ GET: "posts.read", ...WRITE_POSTS }));
 adminRoute.use(
   "/admin/content-blocks",
   requireCapabilityFor({ GET: "blocks.read", ...WRITE_BLOCKS }),
@@ -131,6 +134,7 @@ adminRoute.use("/admin/audit", auditRead);
 adminRoute.use("/admin/stats", statsRead);
 
 adminRoute.route("/", adminPostsRoute);
+adminRoute.route("/", adminLearnRoute);
 adminRoute.route("/", adminBlocksRoute);
 adminRoute.route("/", adminTaxonomyRoute);
 adminRoute.route("/", adminMediaRoute);

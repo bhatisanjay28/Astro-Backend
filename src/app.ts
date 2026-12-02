@@ -16,6 +16,7 @@ import { contentRoute } from "./routes/v1/content";
 import { directoryRoute } from "./routes/v1/directory";
 import { horoscopeRoute } from "./routes/v1/horoscope";
 import { kundliRoute } from "./routes/v1/kundli";
+import { learnRoute } from "./routes/v1/learn";
 import { matchRoute } from "./routes/v1/match";
 import { muhuratRoute } from "./routes/v1/muhurat";
 import { newsletterRoute } from "./routes/v1/newsletter";
@@ -106,6 +107,7 @@ app.route("/api/v1", directoryRoute);
 app.route("/api/v1", requestsRoute);
 app.route("/api/v1", authRoute);
 app.route("/api/v1", blogRoute);
+app.route("/api/v1", learnRoute);
 app.route("/api/v1", placesRoute);
 app.route("/api/v1", adminRoute);
 

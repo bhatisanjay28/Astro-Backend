@@ -14,7 +14,7 @@
 export async function pingFrontendDeployHook(
   url: string | undefined,
   reason: {
-    source: "cron" | "nav_save" | "legal_save" | "blog_save" | "taxonomy_save";
+    source: "cron" | "nav_save" | "legal_save" | "blog_save" | "taxonomy_save" | "learn_save";
     published?: number;
   },
 ): Promise<void> {
@@ -29,7 +29,9 @@ export async function pingFrontendDeployHook(
             ? { blog_save: true }
             : reason.source === "taxonomy_save"
               ? { taxonomy_save: true }
-              : { nav_save: true };
+              : reason.source === "learn_save"
+                ? { learn_save: true }
+                : { nav_save: true };
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -19,6 +19,7 @@ export const adminStatsRoute = new Hono<Env>();
 
 interface StatsShape {
   posts: { published: number; draft: number; trashed: number };
+  learn: { published: number; draft: number; trashed: number };
   astrologers: { active: number; inactive: number; unconsented: number };
   pujas: { active: number };
   inbox: { new: number; older_24h: number; scheduled_today: number; closed_7d: number };
@@ -43,6 +44,9 @@ async function gather(
     postsPublished,
     postsDraft,
     postsTrashed,
+    learnPublished,
+    learnDraft,
+    learnTrashed,
     astroActive,
     astroInactive,
     astroUnconsented,
@@ -63,6 +67,9 @@ async function gather(
     one("blog_posts?select=id&status=eq.published&deleted_at=is.null"),
     one("blog_posts?select=id&status=eq.draft&deleted_at=is.null"),
     one("blog_posts?select=id&deleted_at=not.is.null"),
+    one("learn_articles?select=id&status=eq.published&deleted_at=is.null"),
+    one("learn_articles?select=id&status=eq.draft&deleted_at=is.null"),
+    one("learn_articles?select=id&deleted_at=not.is.null"),
     // phase 4 [R5]: soft-deleted catalog rows leave every count
     one("astrologers?select=id&is_active=eq.true&deleted_at=is.null"),
     one("astrologers?select=id&is_active=eq.false&deleted_at=is.null"),
@@ -104,6 +111,7 @@ async function gather(
 
   return {
     posts: { published: postsPublished, draft: postsDraft, trashed: postsTrashed },
+    learn: { published: learnPublished, draft: learnDraft, trashed: learnTrashed },
     astrologers: { active: astroActive, inactive: astroInactive, unconsented: astroUnconsented },
     pujas: { active: pujasActive },
     inbox: {

@@ -711,6 +711,11 @@ describe("GET /admin/stats (the dashboard stops lying)", () => {
           if (url.includes("status=eq.draft")) return respond(2);
           return respond(1); // trashed
         }
+        if (url.includes("/rest/v1/learn_articles?")) {
+          if (url.includes("status=eq.published")) return respond(14);
+          if (url.includes("status=eq.draft")) return respond(1);
+          return respond(0); // trashed
+        }
         if (url.includes("/rest/v1/astrologers?")) {
           // closeout C1: the unconsented query also contains is_active=eq.true —
           // branch on the consent param FIRST
