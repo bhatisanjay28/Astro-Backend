@@ -106,6 +106,13 @@ export interface CategoryScore {
   retroReview: boolean;
   topPositive: { planet: PlanetName; house: number; b: number } | null;
   topNegative: { planet: PlanetName; house: number; b: number } | null;
+  contributions: TransitContribution[];
+}
+
+interface TransitContribution {
+  planet: PlanetName;
+  house: number;
+  value: number;
 }
 
 /** §4 — category score with Sade Sati / boosts applied. */
@@ -120,12 +127,15 @@ export function categoryScore(
   let retroReview = false;
   let topPositive: CategoryScore["topPositive"] = null;
   let topNegative: CategoryScore["topNegative"] = null;
+  const contributions: TransitContribution[] = [];
 
   for (const [planetRaw, w] of Object.entries(weights) as Array<[PlanetName, number | undefined]>) {
     if (w === undefined) continue;
     const ben = planetBenefit(planetRaw, sign, snap);
     if (ben.retroDemoted) retroReview = true;
-    score += w * ben.b;
+    const value = w * ben.b;
+    score += value;
+    contributions.push({ planet: planetRaw, house: ben.house, value });
     if (!topPositive || ben.b > topPositive.b) {
       if (ben.b > 0) topPositive = { planet: planetRaw, house: ben.house, b: ben.b };
     }
@@ -138,13 +148,28 @@ export function categoryScore(
   const saturnBen = planetBenefit("Saturn", sign, snap);
   const saturnMod = SATURN_HOUSE_MODIFIER[saturnBen.house];
   const modifiable = category === "health" || category === "family" || category === "career";
-  if (modifiable && saturnMod) score += saturnMod.delta * (score > 0 ? 1 : 0.5);
+  if (modifiable && saturnMod) {
+    const value = saturnMod.delta * (score > 0 ? 1 : 0.5);
+    score += value;
+    contributions.push({ planet: "Saturn", house: saturnBen.house, value });
+  }
 
   // §4.4 Jupiter-on-the-rashi boost
   const jupBen = planetBenefit("Jupiter", sign, snap);
-  if (jupBen.house === 1) score += 0.1;
+  if (jupBen.house === 1) {
+    score += 0.1;
+    contributions.push({ planet: "Jupiter", house: 1, value: 0.1 });
+  }
 
-  return { category, score, rating: ratingFromScore(score), retroReview, topPositive, topNegative };
+  return {
+    category,
+    score,
+    rating: ratingFromScore(score),
+    retroReview,
+    topPositive,
+    topNegative,
+    contributions,
+  };
 }
 
 /** Overall day score for a sign = mean of the six daily categories (§7.4 best/testing basis). */
@@ -168,16 +193,29 @@ export function aggregateCategory(
   category: string,
   sign: HoroscopeSign,
   snaps: Snapshot[],
-): { score: number; rating: Rating; retroReview: boolean } {
+): { score: number; rating: Rating; retroReview: boolean; basis?: TransitContribution } {
   let sum = 0;
   let retroReview = false;
+  const placements = new Map<string, TransitContribution>();
   for (const snap of snaps) {
     const cs = categoryScore(category, sign, snap);
     sum += cs.score;
     if (cs.retroReview) retroReview = true;
+    for (const contribution of cs.contributions) {
+      const key = `${contribution.planet}/${contribution.house}`;
+      const placement = placements.get(key);
+      if (placement) placement.value += contribution.value;
+      else placements.set(key, { ...contribution });
+    }
   }
   const score = snaps.length ? sum / snaps.length : 0;
-  return { score, rating: ratingFromScore(score), retroReview };
+  const basis = [...placements.values()].sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0];
+  return {
+    score,
+    rating: ratingFromScore(score),
+    retroReview,
+    basis: basis?.value ? basis : undefined,
+  };
 }
 
 /** Sade Sati phase info for a sign from Saturn's current house (§4.3), or null. */

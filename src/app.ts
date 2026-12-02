@@ -27,27 +27,24 @@ import { settingsRoute } from "./routes/v1/settings";
 const app = new Hono<AppEnv>();
 
 /**
- * CORS: origin allowlist (PRD §14). Production origins always; local dev
- * ports (localhost/127.0.0.1) stay allowed by default because the frontend
- * is developed against the live API (PUBLIC_API_BASE_URL), but can be
- * locked out by setting ALLOW_LOCALHOST_CORS=false in the deployment env.
- * GET endpoints are public data; POST /api/v1/kundli is stateless and
- * no-PII, so no credentials are ever exchanged cross-origin.
+ * CORS: production site origins only. Local Bun enables its own loopback
+ * frontend. Authenticated editors retain the write methods their API needs.
  */
-const PROD_ORIGIN_PATTERN =
-  /^https:\/\/(vyotish\.com|www\.vyotish\.com|.*\.vyotish\.workers\.dev)$/;
+const PROD_ORIGINS = new Set(["https://vyotish.com", "https://www.vyotish.com"]);
 const LOCAL_ORIGIN_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const allowedOrigin = (origin: string, allowLocalDev: boolean): boolean =>
-  PROD_ORIGIN_PATTERN.test(origin) || (allowLocalDev && LOCAL_ORIGIN_PATTERN.test(origin));
+  PROD_ORIGINS.has(origin) || (allowLocalDev && LOCAL_ORIGIN_PATTERN.test(origin));
 
 app.use("/api/*", async (c, next) => {
-  const allowLocalDev =
-    (c.env as Record<string, unknown> | undefined)?.ALLOW_LOCALHOST_CORS !== "false";
-  return cors({ origin: (origin) => (allowedOrigin(origin, allowLocalDev) ? origin : null) })(
-    c,
-    next,
-  );
+  const allowLocalDev = c.env?.ALLOW_LOCALHOST_CORS === "true";
+  return cors({
+    origin: (origin) => (allowedOrigin(origin, allowLocalDev) ? origin : null),
+    allowMethods: c.req.path.startsWith("/api/v1/admin/")
+      ? ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+      : ["GET", "POST", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization"],
+  })(c, next);
 });
 
 /**
@@ -68,8 +65,20 @@ app.use("/api/*", async (c, next) => {
  * Workers; volumetric defence stays with Cloudflare WAF (owner keys).
  */
 app.use("/api/*", async (c, next) => {
-  const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "unknown";
-  if (rateLimitExceeded(c.req.path, ip, (c.env ?? {}) as Record<string, unknown>)) {
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  const path = c.req.path.replace(/\/+$/, "");
+  const calculation =
+    /^(?:\/api\/v1\/(?:panchang(?:\/month)?|kundli(?:\/match)?|muhurat\/[^/]+|calculators\/[^/]+))$/.test(
+      path,
+    );
+  const limiter = c.env?.CALCULATION_RATE_LIMIT;
+  const edgeLimited =
+    calculation && limiter && !c.env?.RATE_LIMIT_DISABLED
+      ? !(await limiter.limit({ key: `${path}:${ip}` })).success
+      : false;
+  if (edgeLimited || rateLimitExceeded(path, ip, (c.env ?? {}) as Record<string, unknown>)) {
+    c.header("Retry-After", "60");
+    c.header("Cache-Control", "no-store");
     return c.json(
       { error: { code: "rate_limited", message: "Too many requests — try again in a minute." } },
       429,

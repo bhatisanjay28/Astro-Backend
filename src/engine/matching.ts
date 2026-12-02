@@ -585,12 +585,13 @@ export function manglik(input: KundliInput): ManglikResult {
   // show "placement present + cancelled" instead of silently hiding it).
   const ownSign = marsSign === 0 || marsSign === 7;
   const exalted = marsSign === 9;
-  const cancelled = ownSign || exalted;
+  const hasDoshaPlacement = fromLagna || fromMoon || fromVenus;
+  const cancelled = hasDoshaPlacement && (ownSign || exalted);
   const cancellationReason = cancelled
     ? `Mars in ${SIGNS[marsSign] ?? "Aries"} (${ownSign ? "own sign" : "exaltation"}) — classical cancellation.`
     : null;
 
-  const isManglik = !cancelled && (fromLagna || fromMoon || fromVenus);
+  const isManglik = hasDoshaPlacement && !cancelled;
   return {
     is_manglik: isManglik,
     from_lagna: fromLagna,

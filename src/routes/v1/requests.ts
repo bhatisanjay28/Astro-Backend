@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
-const PHONE_RE = /^[+\d][\d\s\-()]{6,19}$/;
+const PHONE_RE = /^\+?[\d\s()-]+$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const WINDOW_MS = 10 * 60 * 1000;
@@ -44,7 +44,10 @@ function personProblems(body: PersonBody): string[] {
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   if (name.length < 2 || name.length > 120) problems.push("name must be 2–120 characters");
-  if (!PHONE_RE.test(phone)) problems.push("phone must be a valid phone number");
+  const phoneDigits = phone.replace(/\D/g, "").length;
+  if (!PHONE_RE.test(phone) || phoneDigits < 7 || phoneDigits > 15) {
+    problems.push("phone must contain 7 to 15 digits");
+  }
   if (email && !EMAIL_RE.test(email)) problems.push("email must be a valid email address");
   return problems;
 }

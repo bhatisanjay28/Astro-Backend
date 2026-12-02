@@ -120,6 +120,25 @@ export class VedicDayUnavailable extends Error {}
 
 export type PanchangLocation = { latitude: number; longitude: number; timezone: string };
 
+function panchangTithiName(index: number) {
+  return {
+    name: `${index < 15 ? "Shukla" : "Krishna"} ${TITHIS[index]}`,
+    name_hi: `${index < 15 ? "शुक्ल" : "कृष्ण"} ${TITHIS_HI[index] ?? TITHIS[index]}`,
+  };
+}
+
+/** The two limbs at sunrise used by the month grid. */
+export function panchangCalendarDay(date: string, location: PanchangLocation) {
+  const { sunrise } = vedicDay(date, location);
+  const tithi = Math.floor(elongation(sunrise) / 12);
+  const nakshatra = Math.floor(moonSiderealLon(sunrise) / (360 / 27));
+  return {
+    date,
+    tithi: panchangTithiName(tithi),
+    nakshatra: { name: NAKSHATRAS[nakshatra], name_hi: NAKSHATRAS_HI[nakshatra] },
+  };
+}
+
 export function vedicDay(date: string, { latitude, longitude, timezone }: PanchangLocation) {
   const start = civilDayStart(date, timezone);
   const tomorrow = shiftCivilDate(date, 1);
@@ -232,10 +251,9 @@ export function pickActiveLimb(windows: LimbWindow[], now: Date): ActiveLimb {
 }
 
 export function panchangTithiWindows(sunrise: Date, nextSunrise: Date): LimbWindow[] {
-  return limbWindows(elongation, sunrise, nextSunrise, 12, DEG_PER_DAY_ELONGATION, 30, (i) => ({
-    name: `${i <= 15 ? "Shukla" : "Krishna"} ${TITHIS[i - 1]}`,
-    name_hi: `${i <= 15 ? "शुक्ल" : "कृष्ण"} ${TITHIS_HI[i - 1] ?? TITHIS[i - 1]}`,
-  }));
+  return limbWindows(elongation, sunrise, nextSunrise, 12, DEG_PER_DAY_ELONGATION, 30, (i) =>
+    panchangTithiName(i - 1),
+  );
 }
 
 export function computePanchang(

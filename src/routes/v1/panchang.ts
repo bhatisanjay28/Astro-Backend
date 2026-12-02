@@ -11,8 +11,13 @@
  */
 import { Hono } from "hono";
 import { computePanchang } from "../../engine";
-import { civilDateInZone, isCivilDate } from "../../engine/civil-date";
-import { activePanchangLimbs, type Panchang, VedicDayUnavailable } from "../../engine/panchang";
+import { civilDateInZone, isCivilDate, shiftCivilDate } from "../../engine/civil-date";
+import {
+  activePanchangLimbs,
+  type Panchang,
+  panchangCalendarDay,
+  VedicDayUnavailable,
+} from "../../engine/panchang";
 import type { AppEnv } from "../../env";
 import { localizeNames } from "../../lib/localize";
 import { getCachedPanchang, storePanchang } from "../../lib/panchang-cache";
@@ -27,6 +32,55 @@ export const panchangRoute = new Hono<AppEnv>();
 panchangRoute.onError((error, c) => {
   if (!(error instanceof VedicDayUnavailable)) throw error;
   return c.json({ error: { code: "vedic_day_unavailable", message: error.message } }, 422);
+});
+
+panchangRoute.get("/panchang/month", async (c) => {
+  const q = c.req.query();
+  const month = q.month ?? "";
+  const first = `${month}-01`;
+  if (!/^\d{4}-\d{2}$/.test(month) || !isCivilDate(first)) {
+    return badRequest(c, "month must be a valid YYYY-MM");
+  }
+
+  let location = parsePanchangLocation(q.lat, q.lng, q.tz);
+  if (q.city) {
+    const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = c.env ?? {};
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+      return c.json(
+        { error: { code: "service_unavailable", message: "City lookup is unavailable" } },
+        503,
+      );
+    }
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/cities?slug=eq.${encodeURIComponent(q.city)}&select=latitude,longitude,timezone&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+      },
+    );
+    if (!response.ok) {
+      return c.json({ error: { code: "internal_error", message: "City lookup failed" } }, 500);
+    }
+    const cities = (await response.json()) as NonNullable<typeof location>[];
+    location = cities[0] ?? null;
+    if (!location) return c.json({ error: { code: "not_found", message: "Unknown city" } }, 404);
+  }
+  if (!location)
+    return badRequest(c, "Provide a city or valid latitude, longitude, and IANA timezone");
+
+  const days = [];
+  for (let date = first; date.startsWith(`${month}-`); date = shiftCivilDate(date, 1)) {
+    try {
+      days.push(panchangCalendarDay(date, location));
+    } catch (error) {
+      if (!(error instanceof VedicDayUnavailable)) throw error;
+      days.push({ date, tithi: null, nakshatra: null });
+    }
+  }
+  if (q.city) c.header("Cache-Control", "public, max-age=3600");
+  return c.json({ data: { month, days: localizeNames(days, q.lang) } });
 });
 
 panchangRoute.get("/panchang", async (c) => {
@@ -77,10 +131,12 @@ panchangRoute.get("/panchang", async (c) => {
     const now = new Date();
     const today = civilDateInZone(now, city.timezone);
     const date = q.date ?? today;
+    const cacheControl = `public, max-age=${date === today ? 300 : 3600}`;
     const creds = { url: supabaseUrl, key: serviceKey };
     const lang = q.lang;
     const cached = await getCachedPanchang(creds, city.id, date);
     if (cached) {
+      c.header("Cache-Control", cacheControl);
       const payload = cached.payload as unknown as Panchang;
       const data =
         date === today
@@ -105,6 +161,7 @@ panchangRoute.get("/panchang", async (c) => {
       city.timezone,
       data as unknown as Record<string, unknown>,
     );
+    c.header("Cache-Control", cacheControl);
     return c.json({ data: localizeNames(data, lang), meta: { cache: "miss" } });
   }
 

@@ -75,6 +75,7 @@ export interface ComposeCtx {
 export interface AreaEntry {
   text: string;
   rating: Rating;
+  rating_basis?: string;
   pb: string;
   retro: boolean;
   source: Source;
@@ -111,7 +112,10 @@ export interface HoroscopePayload {
     active: boolean;
     phases: Array<{ label: string; label_hi: string; months_en: string; months_hi: string }>;
   };
-  year_areas?: Record<string, { text: string; rating: Rating; driver: string; source: Source }>;
+  year_areas?: Record<
+    string,
+    { text: string; rating: Rating; rating_basis?: string; driver: string; source: Source }
+  >;
   month_table?: Array<{ month: string; month_hi: string; clause: string; rating: Rating }>;
   /** slot → variant_no actually served (library row or 1000+idx fallback); traceability + no-repeat input. */
   variants?: Record<string, number | null>;
@@ -162,6 +166,18 @@ function chandrashtamaIn(sign: HoroscopeSign, snaps: Snapshot[]): boolean {
 }
 
 /** Compose one area section (§7.1 condition key: rating.pb.retro). */
+function ratingBasis(
+  aggregate: ReturnType<typeof aggregateCategory>,
+  lang: Lang,
+): string | undefined {
+  const basis = aggregate.basis;
+  if (!basis) return undefined;
+  if (lang === "hi") {
+    return `इस आकलन में ${HOUSE_ORDINAL_HI[basis.house]} भाव में ${PLANET_HI[basis.planet]} का गोचर ${basis.value > 0 ? "सहायक" : "चुनौतीपूर्ण"} रहा।`;
+  }
+  return `${basis.planet}’s transit through house ${basis.house} contributed ${basis.value > 0 ? "support" : "pressure"} to this rating.`;
+}
+
 function composeArea(
   family: string,
   def: (typeof AREA_DEFS)[number],
@@ -175,7 +191,14 @@ function composeArea(
   const slot = `${family}.${def.slot}`;
   const condition = `rating=${agg.rating}.pb=${pb}.retro=${retro ? "review" : "none"}`;
   const picked = ctx.pick(slot, condition, agg.rating, ctx.recent?.get(slot));
-  return { text: picked.text, rating: agg.rating, pb, retro, source: picked.source };
+  return {
+    text: picked.text,
+    rating: agg.rating,
+    rating_basis: ratingBasis(agg, ctx.lang),
+    pb,
+    retro,
+    source: picked.source,
+  };
 }
 
 /** Overall best/worst planet of a single day (thought theme + do/don't houses). */
@@ -556,10 +579,7 @@ function composeYearly(
     }
   }
 
-  const yearAreas: Record<
-    string,
-    { text: string; rating: Rating; driver: string; source: Source }
-  > = {};
+  const yearAreas: NonNullable<HoroscopePayload["year_areas"]> = {};
   for (const area of YEAR_AREAS) {
     const agg = aggregateCategory(area.category, sign, snaps);
     const driver = driverFor(area.category, sign, snaps);
@@ -573,6 +593,7 @@ function composeYearly(
     yearAreas[area.key] = {
       text: pickedArea.text,
       rating: agg.rating,
+      rating_basis: ratingBasis(agg, ctx.lang),
       driver,
       source: pickedArea.source,
     };

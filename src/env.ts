@@ -8,6 +8,8 @@
 export type Bindings = {
   /** deployment environment marker */
   ENV?: string;
+  ALLOW_LOCALHOST_CORS?: string;
+  CALCULATION_RATE_LIMIT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   /** local dev port for the Bun server (ignored on Workers) */
   PORT?: string;
   /** Supabase project URL — Epic 0.4 */

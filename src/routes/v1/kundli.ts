@@ -23,6 +23,7 @@ import {
   planetaryPositions,
   resolveEngineConfig,
   sadeSati,
+  vimshottariCurrent,
   vimshottariFromMoon,
   wholeSignHouses,
 } from "../../engine";
@@ -75,7 +76,9 @@ kundliRoute.post("/kundli", async (c) => {
   const grahas = planetaryPositions(input);
   const asc = lagna(input);
   const houses = wholeSignHouses(grahas, asc.lon);
-  const dasha = vimshottariFromMoon(birthInstant);
+  const now = new Date();
+  const timeline = vimshottariFromMoon(birthInstant);
+  const dasha = { ...timeline, current: vimshottariCurrent(timeline.mahadashas, now) };
 
   const navamsha = Object.fromEntries(grahas.map((p) => [p.planet, navamshaSignIndex(p.lon)]));
 
@@ -85,7 +88,7 @@ kundliRoute.post("/kundli", async (c) => {
     grahas.map((p) => [p.planet, divisionalsOf(p.lon)]),
   ) as Record<string, Record<string, number>>;
   divisionals["Lagna"] = divisionalsOf(asc.lon);
-  const sadeSatiNow = sadeSati(input, new Date());
+  const sadeSatiNow = sadeSati(input, now);
   // Epic 4.4 — Mangal dosha + Kaal Sarp verdicts ride on the same response.
   const manglikNow = manglik(input);
   const kaalSarpNow = kaalSarp(grahas, asc.lon);

@@ -11,6 +11,13 @@
   "vars": {
     "ENV": "development"
   },
+  "ratelimits": [
+    {
+      "name": "CALCULATION_RATE_LIMIT",
+      "namespace_id": "72013",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "triggers": {
     // 05:45 IST: panchang cache warm. 06:20 IST: horoscope freshness monitor.
     // The horoscope publisher runs in GitHub Actions to avoid Worker CPU limits.

@@ -29,7 +29,7 @@ if (typeof Bun !== "undefined" && import.meta.main) {
   };
   const server = Bun.serve({
     port,
-    fetch: (req) => app.fetch(req, process.env as unknown as Record<string, string>, execCtx),
+    fetch: (req) => app.fetch(req, { ALLOW_LOCALHOST_CORS: "true", ...process.env }, execCtx),
   });
   console.log(`astro-backend dev server → http://localhost:${server.port}`);
 }

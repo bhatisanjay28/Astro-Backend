@@ -166,10 +166,9 @@ describe("manglik", () => {
     }
   });
 
-  test("cancellation applies whenever Mars sits in Aries/Scorpio/Capricorn", () => {
-    // Scan daily noon UTC for 3 years; every Aries/Scorpio/Capricorn Mars must
-    // be flagged cancelled (signs 0, 7, 9).
-    let checked = 0;
+  test("an eligible Mars sign only cancels an actual dosha placement", () => {
+    let cancelled = 0;
+    let noPlacement = 0;
     for (let d = 0; d < 365 * 3; d += 5) {
       const input: KundliInput = {
         datetime: new Date(Date.UTC(1991, 0, 1 + d, 12)),
@@ -179,12 +178,15 @@ describe("manglik", () => {
       const m = manglik(input);
       const marsSign = manglikMarsSign(input);
       if (marsSign === 0 || marsSign === 7 || marsSign === 9) {
-        expect(m.cancelled).toBe(true);
+        const placed = m.from_lagna || m.from_moon || m.from_venus;
+        expect(m.cancelled).toBe(placed);
         expect(m.is_manglik).toBe(false);
-        checked++;
+        if (placed) cancelled++;
+        else noPlacement++;
       }
     }
-    expect(checked).toBeGreaterThan(0);
+    expect(cancelled).toBeGreaterThan(0);
+    expect(noPlacement).toBeGreaterThan(0);
   });
 });
 
