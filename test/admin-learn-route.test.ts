@@ -181,7 +181,13 @@ describe("GET /api/v1/admin/learn", () => {
       data: {
         articles: Array<{
           has_body: boolean;
-          sibling: { id: string; lang: string; has_body: boolean } | null;
+          sibling: {
+            id: string;
+            slug: string;
+            lang: string;
+            status: string;
+            has_body: boolean;
+          } | null;
         }>;
       };
     };

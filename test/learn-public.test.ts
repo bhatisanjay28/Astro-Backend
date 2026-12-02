@@ -132,7 +132,13 @@ describe("GET /api/v1/learn/articles/:slug", () => {
         has_body: boolean;
         content_md: string;
         translations: Array<{ slug: string; lang: string; has_body: boolean }>;
-        related: Array<{ slug: string; title: string; has_body: boolean }>;
+        related: Array<{
+          slug: string;
+          title: string;
+          description: string;
+          sort_order: number;
+          has_body: boolean;
+        }>;
       };
     };
     expect(body.data.slug).toBe("the-12-rashis");
