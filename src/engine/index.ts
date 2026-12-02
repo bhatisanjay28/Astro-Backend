@@ -112,8 +112,6 @@ export {
 } from "./matching";
 export { findMuhurats, type MuhuratDayResult, type MuhuratFinderResult } from "./muhurat";
 export {
-  DEFAULT_MUHURAT_RULES,
-  evaluateRules,
   MUHURAT_EVENT_TYPES,
   type MuhuratEventType,
   type MuhuratRule,

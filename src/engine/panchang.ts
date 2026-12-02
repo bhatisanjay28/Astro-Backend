@@ -93,6 +93,7 @@ export interface Panchang {
     purnimanta: LocalizedName;
     paksha: LocalizedName;
     adhika: boolean;
+    kshaya: boolean;
     /** Epic 1.9 — the site-configured display month (primary of the two). */
     primary: LocalizedName;
   };
@@ -104,7 +105,7 @@ export interface Panchang {
   engine_version: string;
 }
 
-export const ENGINE_VERSION = "1.6.0";
+export const ENGINE_VERSION = "1.6.1";
 
 const DAY_MS = 86400000;
 const DEG_PER_DAY_ELONGATION = 10; // true ≈ 12.2 — keep below for safe search hops
@@ -295,8 +296,7 @@ export function computePanchang(
     end: new Date(sunrise.getTime() + (part * daySpan) / 8),
   });
   const tables = daySegmentTables(vaarIndex);
-  const SOURCE_SEG =
-    "Proportional 1/8-day method — widely published traditional tables; PENDING Jyotishi review (P11)";
+  const SOURCE_SEG = "Proportional daylight eighths — Drik Panchang day tables";
   const segToObj = (part: number, name: string): Segment => {
     const w = seg(part);
     return {
@@ -334,7 +334,7 @@ export function computePanchang(
   // Epic 1.7 — Hindu month/paksha/Samvat anchored at sunrise; Choghadiya + Hora
   const tithiAtSunrise = Math.floor((((elongation(sunrise) % 360) + 360) % 360) / 12) % 30;
   const calendar = hinduCalendar(sunrise, tithiAtSunrise);
-  const { amanta, purnimanta, paksha, adhika, samvat } = calendar;
+  const { amanta, purnimanta, paksha, adhika, kshaya, samvat } = calendar;
   const choghadiya = choghadiyaDay(vaarIndex, sunrise, sunset, nextSunrise);
   const hora = horaDay(vaarIndex, sunrise, sunset, nextSunrise);
 
@@ -368,6 +368,7 @@ export function computePanchang(
       purnimanta,
       paksha,
       adhika,
+      kshaya,
       // Epic 1.9 — site-configurable primary month (default Purnimanta).
       primary: (input.month_system ?? "purnimanta") === "amanta" ? amanta : purnimanta,
     },

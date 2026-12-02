@@ -233,7 +233,7 @@ export const VAARS_HI = ["रविवार", "सोमवार", "मंग�
  * 1-indexed.
  */
 const RAHU_KAAL_PART: Record<number, number> = { 0: 8, 1: 2, 2: 7, 3: 5, 4: 6, 5: 4, 6: 3 };
-const YAMAGANDA_PART: Record<number, number> = { 0: 5, 1: 4, 2: 3, 3: 8, 4: 2, 5: 7, 6: 6 };
+const YAMAGANDA_PART: Record<number, number> = { 0: 5, 1: 4, 2: 3, 3: 2, 4: 1, 5: 7, 6: 6 };
 const GULIKA_PART: Record<number, number> = { 0: 7, 1: 6, 2: 5, 3: 4, 4: 3, 5: 2, 6: 1 };
 
 export function daySegmentTables(vaarIndex: number): {

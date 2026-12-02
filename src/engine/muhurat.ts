@@ -1,162 +1,332 @@
-/**
- * Muhurat finder (Epic 1.4) — deterministic evaluation of rules-as-data over a
- * date range. Candidate in-day windows shrink around inauspicious segments
- * (Rahu Kaal etc.); verdicts aggregate the rule evaluations.
- *
- * ⚠️ The DATA carries `verified: false` pending Jyotishi review (P11). The
- * response states this explicitly — never present as final guidance (PRD §5.4).
- */
-
+import { Body, Ecliptic, GeoVector } from "astronomy-engine";
+import { sunSiderealLon, sunTropicalLon } from "./bodies";
+import { isCivilDate, shiftCivilDate } from "./civil-date";
+import { findWrappedCrossing } from "./finders";
+import { hinduCalendar } from "./hinduCalendar";
+import { type MuhuratAvoidance, muhuratAvoidances } from "./muhurat-daily";
 import {
-  DEFAULT_MUHURAT_RULES,
-  evaluateRules,
   MUHURAT_EVENT_TYPES,
   type MuhuratEventType,
   type MuhuratRule,
   type RuleEvaluation,
 } from "./muhurat-rules";
-import { computePanchang, type Panchang, type Segment } from "./panchang";
+import { VAARS } from "./names";
+import {
+  computePanchang,
+  type Panchang,
+  type PanchangLocation,
+  VedicDayUnavailable,
+} from "./panchang";
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+
+interface CandidateWindow {
+  name: string;
+  start: string;
+  end: string;
+  exclusions: string[];
+  factors: Array<{ name: string; name_hi?: string }>;
+}
 
 export interface MuhuratDayResult {
   date: string;
-  verdict: "suitable" | "conditional" | "unsuitable";
-  vaar: string;
-  failing_rules: Array<{ rule_id: string; rule_name: string; detail: string }>;
+  verdict: "suitable" | "conditional" | "unsuitable" | "unavailable";
+  vaar: string | null;
+  failing_rules: Array<Pick<RuleEvaluation, "rule_id" | "rule_name" | "rule_name_hi" | "detail">>;
   evaluations: RuleEvaluation[];
-  candidate_windows: Array<{
-    name: string;
-    start: string;
-    end: string;
-    exclusions: string[];
-  }>;
+  candidate_windows: CandidateWindow[];
 }
 
 export interface MuhuratFinderResult {
   event: MuhuratEventType;
   timezone: string;
   days: MuhuratDayResult[];
-  disclaimer: string;
+  scope: "calendar_screen";
   rules_reviewed: false;
   engine_version: string;
 }
 
-const DISCLAIMER =
-  "Muhurat windows are computed from a sample rule set that has NOT yet been reviewed by a qualified Jyotishi. Treat as indicative only (PRD §5.4 / placeholder P11).";
+type Planet = typeof Body.Jupiter | typeof Body.Venus;
 
-function shrinkWindows(
-  panchang: Panchang,
-  event: MuhuratEventType,
-  rules: MuhuratRule[],
-): MuhuratDayResult["candidate_windows"] {
-  // Base candidate: Abhijit Muhurta (always auspicious) + the whole daytime span
-  // outside the avoided segments.
-  const windows: MuhuratDayResult["candidate_windows"] = [];
-  const segRules = rules.filter((r) => r.event_type === event && r.kind === "avoid_day_segment");
-  const avoided: Segment[] = [];
-  for (const r of segRules) {
-    const key = r.params.segment as string;
-    if (key === "rahu_kaal") avoided.push(panchang.rahu_kaal);
-    else if (key === "yamaganda") avoided.push(panchang.yamaganda);
-    else if (key === "gulika") avoided.push(panchang.gulika);
-  }
+function wrappedDifference(a: number, b: number): number {
+  return ((a - b + 540) % 360) - 180;
+}
 
-  windows.push({
-    name: "Abhijit Muhurta",
-    start: panchang.abhijit.start,
-    end: panchang.abhijit.end,
-    exclusions: [],
-  });
+function longitude(body: Planet, time: number): number {
+  return Ecliptic(GeoVector(body, new Date(time), true)).elon;
+}
 
-  // Daytime span minus avoided segments → merged free intervals
-  const sunrise = new Date(panchang.vedic_day.sunrise).getTime();
-  const sunset = new Date(panchang.vedic_day.sunset).getTime();
-  const cuts = avoided
-    .map((s) => ({ s: new Date(s.start).getTime(), e: new Date(s.end).getTime() }))
-    .sort((a, b) => a.s - b.s);
-  let cursor = sunrise;
-  const excl: string[] = [];
-  for (const cut of cuts) {
-    if (cut.s > cursor) {
-      windows.push({
-        name: "Daytime window",
-        start: new Date(cursor).toISOString(),
-        end: new Date(Math.min(cut.s, sunset)).toISOString(),
-        exclusions: [...excl],
-      });
+// Approximation in geocentric ecliptic longitude, not heliacal visibility.
+function isCombust(body: Planet, time: number): boolean {
+  const current = longitude(body, time);
+  const retrograde =
+    body === Body.Venus &&
+    wrappedDifference(longitude(body, time + HOUR_MS), longitude(body, time - HOUR_MS)) < 0;
+  const limit = body === Body.Jupiter ? 11 : retrograde ? 8 : 10;
+  return Math.abs(wrappedDifference(current, sunTropicalLon(new Date(time)))) < limit;
+}
+
+function combustionWindows(body: Planet, from: number, to: number): Array<[number, number]> {
+  const windows: Array<[number, number]> = [];
+  let start = isCombust(body, from) ? from : null;
+  for (let a = from; a < to; ) {
+    const b = Math.min(a + 4 * HOUR_MS, to);
+    const blocked = isCombust(body, b);
+    if (blocked !== (start !== null)) {
+      let low = a;
+      let high = b;
+      while (high - low > 1000) {
+        const mid = Math.floor((low + high) / 2);
+        if (isCombust(body, mid) === blocked) high = mid;
+        else low = mid;
+      }
+      if (start !== null) {
+        windows.push([start, high]);
+        start = null;
+      } else {
+        start = high;
+      }
     }
-    if (cut.e > cursor) {
-      cursor = Math.min(cut.e, sunset);
-      const seg = avoided.find((s) => new Date(s.start).getTime() === cut.s);
-      if (seg) excl.push(seg.name);
-    }
+    a = b;
   }
-  if (cursor < sunset) {
-    windows.push({
-      name: "Daytime window",
-      start: new Date(cursor).toISOString(),
-      end: new Date(sunset).toISOString(),
-      exclusions: [...excl],
-    });
-  }
+  if (start !== null) windows.push([start, to]);
   return windows;
 }
 
-export function findMuhurats(input: {
-  event: MuhuratEventType;
-  from: string; // YYYY-MM-DD
-  to: string; // YYYY-MM-DD (inclusive)
-  latitude: number;
-  longitude: number;
-  timezone: string;
-  rules?: MuhuratRule[];
-}): MuhuratFinderResult {
-  const { event, from, to, latitude, longitude, timezone, rules = DEFAULT_MUHURAT_RULES } = input;
+function evaluateDay(p: Panchang, rules: MuhuratRule[]): MuhuratDayResult {
+  const weekday = VAARS.findIndex((name) => name === p.vaar.name);
+  const sunrise = Date.parse(p.vedic_day.sunrise);
+  const sunset = Date.parse(p.vedic_day.sunset);
+  const end = Date.parse(p.vedic_day.next_sunrise);
+  const avoidanceRules = rules.filter(({ kind }) => kind === "avoid_segment");
+  const avoidances = avoidanceRules.length ? muhuratAvoidances(p) : null;
+  const exclusions = avoidanceRules.flatMap(({ values }) =>
+    values.flatMap((value) => avoidances?.[value as MuhuratAvoidance] ?? []),
+  );
+  const choghadiya = rules.some(({ kind }) => kind === "choghadiya")
+    ? [...p.choghadiya.day, ...p.choghadiya.night]
+    : [];
+  const clearPlanets = new Set(
+    rules.filter(({ kind }) => kind === "clear_planets").flatMap(({ values }) => values),
+  );
+  const combustion = new Map(
+    [...clearPlanets].map((planet) => [
+      planet,
+      combustionWindows(planet === "Jupiter" ? Body.Jupiter : Body.Venus, sunrise, end),
+    ]),
+  );
+  const noon = sunrise + (sunset - sunrise) / 2;
+  const aparahna = sunrise + ((sunset - sunrise) * 3) / 5;
+  const bands: Record<string, number> = {
+    daylight: sunset,
+    before_midday: noon,
+    before_aparahna: aparahna,
+  };
 
-  const days: MuhuratDayResult[] = [];
-  const start = new Date(`${from}T00:00:00Z`);
-  const end = new Date(`${to}T00:00:00Z`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    throw new Error("invalid_date_range");
+  const cuts = new Set([sunrise, end]);
+  for (const window of [
+    ...p.tithi,
+    ...p.nakshatra,
+    ...p.yoga,
+    ...p.karana,
+    ...exclusions,
+    ...choghadiya,
+  ]) {
+    cuts.add(Date.parse(window.start));
+    cuts.add(Date.parse(window.end));
   }
-  const rangeDays = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
-  if (rangeDays < 1 || rangeDays > 62) {
-    throw new Error("date_range_out_of_bounds"); // keep requests bounded (PRD §14)
+  for (const rule of rules.filter(({ kind }) => kind === "time_band")) {
+    for (const value of rule.values) cuts.add(bands[value]!);
   }
+  for (const windows of combustion.values()) {
+    for (const [start, stop] of windows) {
+      cuts.add(start);
+      cuts.add(stop);
+    }
+  }
+  if (rules.some(({ kind }) => kind === "solar_sign")) {
+    const firstSign = Math.floor(sunSiderealLon(new Date(sunrise)) / 30);
+    if (firstSign !== Math.floor(sunSiderealLon(new Date(end - 1)) / 30)) {
+      const crossing = findWrappedCrossing(
+        sunSiderealLon,
+        ((firstSign + 1) * 30) % 360,
+        new Date(sunrise),
+        (end - sunrise) / DAY_MS,
+        0.9,
+      );
+      if (crossing) cuts.add(crossing.getTime());
+    }
+  }
+  const newMonthAt = p.tithi.find(
+    (window) => window.index === 1 && Date.parse(window.start) > sunrise,
+  );
+  const nextMonth =
+    newMonthAt &&
+    rules.some(
+      ({ kind }) => kind === "lunar_month" || kind === "month_type" || kind === "exclude_season",
+    )
+      ? hinduCalendar(new Date(Date.parse(newMonthAt.start) + 1000), 0)
+      : null;
 
-  for (let i = 0; i < rangeDays; i++) {
-    const dateISO = new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10);
-    const panchang = computePanchang({ date: dateISO, latitude, longitude, timezone });
-    const evaluations = evaluateRules(event, panchang, rules);
-    const failing = evaluations.filter((e) => !e.passed);
-    const hardBlocked = failing.some((e) => e.kind !== "avoid_day_segment");
-    const verdict: MuhuratDayResult["verdict"] = hardBlocked
-      ? "unsuitable"
-      : failing.length > 0
-        ? "conditional"
-        : evaluations.length > 0
-          ? "suitable"
-          : "conditional";
-    days.push({
-      date: dateISO,
-      verdict,
-      vaar: panchang.vaar.name,
-      failing_rules: failing.map((f) => ({
-        rule_id: f.rule_id,
-        rule_name: f.rule_name,
-        detail: f.detail,
-      })),
-      evaluations,
-      candidate_windows: shrinkWindows(panchang, event, rules),
-    });
+  const times = [...cuts].filter((cut) => cut >= sunrise && cut <= end).sort((a, b) => a - b);
+  const candidates: CandidateWindow[] = [];
+  const passes = new Set<string>();
+  const restrictYoga = rules.some(({ kind }) => kind === "avoid_yoga");
+  const restrictKarana = rules.some(({ kind }) => kind === "avoid_karana");
+  const blockNames = [...new Set(exclusions.map(({ name }) => name))];
+  for (let i = 1; i < times.length; i++) {
+    const from = times[i - 1]!;
+    const to = times[i]!;
+    const mid = (from + to) / 2;
+    const active = (window: { start: string; end: string }) =>
+      Date.parse(window.start) <= mid && mid < Date.parse(window.end);
+    const tithi = p.tithi.find(active);
+    const nakshatra = p.nakshatra.find(active);
+    const yoga = p.yoga.find(active);
+    const karana = p.karana.find(active);
+    if (!tithi || !nakshatra || !yoga || !karana) continue;
+    const month =
+      nextMonth && newMonthAt && mid >= Date.parse(newMonthAt.start) ? nextMonth : p.hindu_month;
+    const passesRule = ({ kind, values }: MuhuratRule): boolean => {
+      switch (kind) {
+        case "weekday":
+          return values.includes(weekday);
+        case "tithi":
+          return values.includes(tithi.index);
+        case "nakshatra":
+          return values.includes(nakshatra.index);
+        case "avoid_yoga":
+          return !values.includes(yoga.index);
+        case "avoid_karana":
+          return !values.includes(karana.name);
+        case "solar_sign":
+          return values.includes(Math.floor(sunSiderealLon(new Date(mid)) / 30) + 1);
+        case "lunar_month":
+          return values.includes(month.amanta.name);
+        case "month_type":
+          return !month.adhika && !month.kshaya;
+        case "exclude_season": {
+          const name = month.amanta.name;
+          const chaturmas =
+            (name === "Ashadha" && tithi.index >= 11) ||
+            ["Shravana", "Bhadrapada", "Ashwin"].includes(name) ||
+            (name === "Kartika" && tithi.index < 11);
+          return !chaturmas;
+        }
+        case "time_band":
+          return values.some((value) => mid < bands[value]!);
+        case "avoid_segment":
+          return !values.some((value) => avoidances?.[value as MuhuratAvoidance].some(active));
+        case "choghadiya":
+          return choghadiya.some((slot) => active(slot) && values.includes(slot.name));
+        case "clear_planets":
+          return !values.some((value) =>
+            combustion.get(value)?.some(([a, b]) => a <= mid && mid < b),
+          );
+      }
+    };
+    const accepted = rules.filter(passesRule);
+    for (const rule of accepted) passes.add(rule.id);
+    if (accepted.length !== rules.length) continue;
+    const previous = candidates.at(-1);
+    const factors = [
+      tithi,
+      nakshatra,
+      ...(restrictYoga ? [yoga] : []),
+      ...(restrictKarana ? [karana] : []),
+    ].map(({ name, name_hi }) => ({ name, name_hi }));
+    const start = new Date(from).toISOString();
+    const stop = new Date(to).toISOString();
+    if (
+      previous?.end === start &&
+      previous.factors.every((factor, index) => factor.name === factors[index]?.name)
+    ) {
+      previous.end = stop;
+    } else {
+      candidates.push({
+        name: "Eligible window",
+        start,
+        end: stop,
+        exclusions: blockNames,
+        factors,
+      });
+    }
   }
+  const windows = candidates.filter(
+    (window) => Date.parse(window.end) - Date.parse(window.start) >= MINUTE_MS,
+  );
+  const evaluations = rules.map(
+    (rule): RuleEvaluation => ({
+      rule_id: rule.id,
+      rule_name: rule.label,
+      rule_name_hi: rule.label_hi,
+      kind: rule.kind,
+      passed: passes.has(rule.id),
+      detail: rule.label,
+      source: rule.source,
+      verified: false,
+    }),
+  );
+  const failures = evaluations.filter((rule) => !rule.passed);
+  return {
+    date: p.date,
+    vaar: p.vaar.name,
+    verdict: windows.length ? "suitable" : "unsuitable",
+    evaluations,
+    candidate_windows: windows,
+    failing_rules: windows.length
+      ? []
+      : failures.map(({ rule_id, rule_name, rule_name_hi, detail }) => ({
+          rule_id,
+          rule_name,
+          rule_name_hi,
+          detail,
+        })),
+  };
+}
 
+export function muhuratRangeDays(from: string, to: string): number {
+  if (!isCivilDate(from) || !isCivilDate(to)) return 0;
+  return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
+}
+
+export function findMuhurats(
+  input: PanchangLocation & {
+    event: MuhuratEventType;
+    from: string;
+    to: string;
+    rules: MuhuratRule[];
+  },
+): MuhuratFinderResult {
+  const { event, from, to, timezone, rules } = input;
+  const count = muhuratRangeDays(from, to);
+  if (count < 1 || count > 62) throw new Error("date_range_out_of_bounds");
+  if (!rules.length) throw new Error("missing_muhurat_rules");
+  const days = Array.from({ length: count }, (_, offset): MuhuratDayResult => {
+    const date = shiftCivilDate(from, offset);
+    try {
+      return evaluateDay(computePanchang({ date, ...input }), rules);
+    } catch (error) {
+      if (!(error instanceof VedicDayUnavailable)) throw error;
+      return {
+        date,
+        verdict: "unavailable",
+        vaar: null,
+        evaluations: [],
+        failing_rules: [],
+        candidate_windows: [],
+      };
+    }
+  });
   return {
     event,
     timezone,
     days,
-    disclaimer: DISCLAIMER,
+    scope: "calendar_screen",
     rules_reviewed: false,
-    engine_version: "1.0.0-alpha1",
+    engine_version: "2.0.0",
   };
 }
 

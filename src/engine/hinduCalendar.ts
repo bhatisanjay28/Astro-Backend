@@ -32,6 +32,7 @@ export interface HinduMonthInfo {
   purnimanta: LocalizedName;
   paksha: LocalizedName;
   adhika: boolean;
+  kshaya: boolean;
   samvat: { vikram: number; shaka: number };
 }
 
@@ -96,6 +97,7 @@ export function hinduCalendar(date: Date, tithiIndex: number): HinduMonthInfo {
   const signAtEnd = solarSignSidereal(newMoonAfterMonthStart(monthStart));
   const amantaIdx = (signAtStart + 1) % 12;
   const adhika = signAtStart === signAtEnd;
+  const kshaya = (signAtEnd - signAtStart + 12) % 12 === 2;
 
   const isShukla = tithiIndex < 15;
   const purnimantaIdx = isShukla || adhika ? amantaIdx : (amantaIdx + 1) % 12;
@@ -120,6 +122,7 @@ export function hinduCalendar(date: Date, tithiIndex: number): HinduMonthInfo {
       name_hi: isShukla ? PAKSHA_NAMES_HI[0] : PAKSHA_NAMES_HI[1],
     },
     adhika,
+    kshaya,
     samvat: { vikram, shaka },
   };
 }

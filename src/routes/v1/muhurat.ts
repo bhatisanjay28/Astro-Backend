@@ -1,143 +1,128 @@
-/**
- * Muhurat routes (Epic 3.3) — contract v1 envelope.
- *   GET  /api/v1/muhurat/today?lat&lng&tz        → today's auspicious/inauspicious
- *   POST /api/v1/muhurat/find { event, from, to, lat, lng, tz }
- *
- * Every response carries the Jyotishi-review disclaimer (P11) — the rule DATA
- * is pending review even though the mechanics are complete (PRD §5.4).
- */
 import { Hono } from "hono";
+import { civilDateInZone, isCivilDate } from "../../engine/civil-date";
+import { findMuhurats, muhuratRangeDays } from "../../engine/muhurat";
+import { dailyBrahmaMuhurta, muhuratAvoidances } from "../../engine/muhurat-daily";
 import {
-  computePanchang,
-  findMuhurats,
   MUHURAT_EVENT_TYPES,
   type MuhuratEventType,
-} from "../../engine";
+  parseMuhuratRules,
+} from "../../engine/muhurat-rules";
+import { computePanchang, VedicDayUnavailable } from "../../engine/panchang";
 import type { AppEnv } from "../../env";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function coordError(c: any, message: string) {
-  return c.json({ error: { code: "validation_error", message } }, 400);
-}
+import { parsePanchangLocation } from "../../lib/panchang-location";
+import { rest, supabaseCreds } from "../../lib/supabase";
 
 export const muhuratRoute = new Hono<AppEnv>();
 
-muhuratRoute.get("/muhurat/today", async (c) => {
-  const lat = Number(c.req.query("lat"));
-  const lng = Number(c.req.query("lng"));
-  const tz = c.req.query("tz");
-  const date = c.req.query("date") ?? new Date().toISOString().slice(0, 10);
-
-  if (
-    !Number.isFinite(lat) ||
-    lat < -90 ||
-    lat > 90 ||
-    !Number.isFinite(lng) ||
-    lng < -180 ||
-    lng > 180
-  ) {
-    return coordError(c, "lat must be in [-90,90] and lng in [-180,180]");
-  }
-  if (!tz) return coordError(c, "tz (IANA) is required");
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-  } catch {
-    return coordError(c, "tz must be a valid IANA timezone");
-  }
-
-  const panchang = computePanchang({ date, latitude: lat, longitude: lng, timezone: tz });
-  // Epic 3.4b — auspicious Choghadiya slots (day + night) join the auspicious
-  // list; inauspicious slots join the avoid list.
-  const choghadiya = [...panchang.choghadiya.day, ...panchang.choghadiya.night];
-  const goodChoghadiya = choghadiya
-    .filter((s) => s.nature === "auspicious")
-    .map((s) => ({
-      name: `Choghadiya: ${s.name}`,
-      start: s.start,
-      end: s.end,
-      verified: false,
-      source: "Classical Choghadiya lord table — pending Jyotishi review (P11)",
-    }));
-  const badChoghadiya = choghadiya
-    .filter((s) => s.nature === "inauspicious")
-    .map((s) => ({
-      name: `Choghadiya: ${s.name}`,
-      start: s.start,
-      end: s.end,
-      verified: false,
-      source: "Classical Choghadiya lord table — pending Jyotishi review (P11)",
-    }));
-  return c.json({
-    data: {
-      date: panchang.date,
-      timezone: panchang.timezone,
-      auspicious: [panchang.abhijit, panchang.brahma_muhurta, ...goodChoghadiya],
-      inauspicious: [panchang.rahu_kaal, panchang.yamaganda, panchang.gulika, ...badChoghadiya],
-      vaar: panchang.vaar,
-      engine_version: panchang.engine_version,
-    },
-    meta: { verified: false, note: "Segment tables pending Jyotishi review (P11)" },
-  });
-});
-
-muhuratRoute.post("/muhurat/find", async (c) => {
-  let body: {
-    event?: string;
-    from?: string;
-    to?: string;
-    lat?: number;
-    lng?: number;
-    tz?: string;
-  };
-  try {
-    body = await c.req.json();
-  } catch {
-    return coordError(c, "Body must be JSON");
-  }
-
-  const { event, from, to, lat, lng, tz } = body;
-  if (!event || !MUHURAT_EVENT_TYPES.includes(event as MuhuratEventType)) {
-    return coordError(c, `event must be one of: ${MUHURAT_EVENT_TYPES.join(", ")}`);
-  }
-  if (!from || !DATE_RE.test(from) || !to || !DATE_RE.test(to)) {
-    return coordError(c, "from and to must be YYYY-MM-DD (inclusive range, max 62 days)");
-  }
-  if (typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90) {
-    return coordError(c, "lat must be a number in [-90,90]");
-  }
-  if (typeof lng !== "number" || !Number.isFinite(lng) || lng < -180 || lng > 180) {
-    return coordError(c, "lng must be a number in [-180,180]");
-  }
-  if (!tz) return coordError(c, "tz (IANA) is required");
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-  } catch {
-    return coordError(c, "tz must be a valid IANA timezone");
-  }
-
-  try {
-    const result = findMuhurats({
-      event: event as MuhuratEventType,
-      from,
-      to,
-      latitude: lat,
-      longitude: lng,
-      timezone: tz,
-    });
-    return c.json({ data: result });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg === "date_range_out_of_bounds") {
-      return coordError(c, "Date range must be between 1 and 62 days");
-    }
-    if (msg === "invalid_date_range") {
-      return coordError(c, "Invalid date range");
-    }
-    console.error("[muhurat/find]", err);
+muhuratRoute.get("/muhurat/today", (c) => {
+  const { lat, lng, tz, date } = c.req.query();
+  const location = parsePanchangLocation(lat, lng, tz);
+  if (!location || (date !== undefined && !isCivilDate(date))) {
     return c.json(
-      { error: { code: "internal_error", message: "Muhurat computation failed" } },
-      500,
+      {
+        error: {
+          code: "validation_error",
+          message: "Enter valid coordinates, IANA timezone and date",
+        },
+      },
+      400,
     );
   }
+
+  try {
+    const p = computePanchang({
+      date: date ?? civilDateInZone(new Date(), location.timezone),
+      ...location,
+    });
+    const avoidances = Object.values(muhuratAvoidances(p)).flat();
+    const choghadiya = [...p.choghadiya.day, ...p.choghadiya.night];
+    const slots = choghadiya.map((slot) => ({
+      ...slot,
+      name: `Choghadiya: ${slot.name}`,
+      name_hi: `चौघड़िया · ${slot.name_hi}`,
+      verified: false,
+      source: "https://www.drikpanchang.com/muhurat/choghadiya.html",
+    }));
+    const byStart = (a: { start: string }, b: { start: string }) => a.start.localeCompare(b.start);
+    const abhijit = p.vaar.name === "Budhavara" ? [] : [p.abhijit];
+    return c.json({
+      data: {
+        date: p.date,
+        timezone: p.timezone,
+        auspicious: [
+          ...abhijit,
+          ...dailyBrahmaMuhurta(p, location),
+          ...slots.filter((s) => s.nature === "auspicious"),
+        ].sort(byStart),
+        inauspicious: [...avoidances, ...slots.filter((s) => s.nature === "inauspicious")].sort(
+          byStart,
+        ),
+        vaar: p.vaar,
+        engine_version: p.engine_version,
+      },
+      meta: { verified: false },
+    });
+  } catch (error) {
+    if (!(error instanceof VedicDayUnavailable)) throw error;
+    return c.json({ error: { code: "vedic_day_unavailable", message: error.message } }, 422);
+  }
+});
+
+function invalid(message: string) {
+  return { error: { code: "validation_error", message } };
+}
+
+const rulesUnavailable = {
+  error: {
+    code: "muhurat_rules_unavailable",
+    message: "Muhurat rules are temporarily unavailable",
+  },
+};
+
+muhuratRoute.post("/muhurat/find", async (c) => {
+  let payload: unknown;
+  try {
+    payload = await c.req.json();
+  } catch {
+    return c.json(invalid("Body must be a JSON object"), 400);
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return c.json(invalid("Body must be a JSON object"), 400);
+  }
+  const { event, from, to, lat, lng, tz } = payload as Record<string, unknown>;
+  if (typeof event !== "string" || !MUHURAT_EVENT_TYPES.includes(event as MuhuratEventType)) {
+    return c.json(invalid(`event must be one of: ${MUHURAT_EVENT_TYPES.join(", ")}`), 400);
+  }
+  const range = typeof from === "string" && typeof to === "string" ? muhuratRangeDays(from, to) : 0;
+  if (typeof from !== "string" || typeof to !== "string" || range < 1 || range > 62) {
+    return c.json(invalid("Enter a valid inclusive date range of 1 to 62 days"), 400);
+  }
+  const location =
+    typeof lat === "number" && typeof lng === "number" && typeof tz === "string"
+      ? parsePanchangLocation(String(lat), String(lng), tz)
+      : null;
+  if (!location) return c.json(invalid("Enter valid coordinates and IANA timezone"), 400);
+
+  const creds = supabaseCreds(c);
+  if (!creds) return c.json(rulesUnavailable, 503);
+  const query = new URLSearchParams({
+    event_type: `eq.${event}`,
+    rule_name: "eq.calendar-screen-v1",
+    is_active: "eq.true",
+    select: "conditions",
+    limit: "2",
+  });
+  let rules: ReturnType<typeof parseMuhuratRules>;
+  try {
+    const response = await rest(creds, `muhurat_rules?${query}`);
+    if (!response.ok) return c.json(rulesUnavailable, 503);
+    const rows = (await response.json()) as Array<{ conditions: unknown }>;
+    rules = rows.length === 1 ? parseMuhuratRules(rows[0]?.conditions) : null;
+  } catch {
+    return c.json(rulesUnavailable, 503);
+  }
+  if (!rules) return c.json(rulesUnavailable, 503);
+  return c.json({
+    data: findMuhurats({ ...location, event: event as MuhuratEventType, from, to, rules }),
+  });
 });

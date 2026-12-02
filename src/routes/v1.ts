@@ -15,7 +15,7 @@ export const v1Route = new Hono<AppEnv>().get("/", (c) =>
       contract: "docs/plan/epics.md — API & data contracts v1",
       planned: [
         "GET  /api/v1/panchang?city={slug}&date={YYYY-MM-DD}",
-        "GET  /api/v1/muhurat/today?city=",
+        "GET  /api/v1/muhurat/today?lat=&lng=&tz=",
         "POST /api/v1/muhurat/find",
         "POST /api/v1/kundli",
         "POST /api/v1/kundli/match",
