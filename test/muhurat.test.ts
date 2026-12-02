@@ -204,7 +204,14 @@ describe("Muhurat routes", () => {
           expect(params.get("event_type")).toBe("eq.marriage");
           expect(params.get("is_active")).toBe("eq.true");
           expect(params.get("rule_name")).toBe("eq.calendar-screen-v1");
-          return Response.json([{ conditions: profile("marriage") }]);
+          return Response.json([
+            {
+              conditions: {
+                ...profile("marriage"),
+                review: { reviewer: "Vivek Sharma", date: "2026-12-02", revision: "db84c37" },
+              },
+            },
+          ]);
         },
         { preconnect: fetch.preconnect },
       ),
@@ -214,6 +221,7 @@ describe("Muhurat routes", () => {
       expect(response.status).toBe(200);
       const { data } = (await response.json()) as { data: MuhuratFinderResult };
       expect(data.days[0]!.candidate_windows.length).toBeGreaterThan(0);
+      expect(data.rules_reviewed).toBe(true);
       expect(data).not.toHaveProperty("disclaimer");
     } finally {
       db.mockRestore();

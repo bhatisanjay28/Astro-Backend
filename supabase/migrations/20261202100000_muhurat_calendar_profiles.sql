@@ -73,7 +73,8 @@ $profiles$::jsonb) as profile(id uuid, event_type text, source_doc text, conditi
 )
 insert into public.muhurat_rules (id, event_type, rule_name, conditions, source_doc, is_active)
 select id, event_type, 'calendar-screen-v1',
-  jsonb_set(conditions, '{rules}', conditions->'rules' || $common$[{"id":"avoid_segment","kind":"avoid_segment","values":["rahu_kaal","yamaganda","gulika","durmuhurta","varjyam"],"label":"Exclude the daily avoidance periods","label_hi":"दैनिक वर्जित अवधियाँ छोड़ें","source":"https://www.drikpanchang.com/panchang/panchang-dina-shuddhi.html"}]$common$::jsonb),
+  jsonb_set(conditions, '{rules}', conditions->'rules' || $common$[{"id":"avoid_segment","kind":"avoid_segment","values":["rahu_kaal","yamaganda","gulika","durmuhurta","varjyam"],"label":"Exclude the daily avoidance periods","label_hi":"दैनिक वर्जित अवधियाँ छोड़ें","source":"https://www.drikpanchang.com/panchang/panchang-dina-shuddhi.html"}]$common$::jsonb)
+  || '{"review":{"reviewer":"Vivek Sharma","date":"2026-12-02","revision":"db84c37"}}'::jsonb,
   source_doc, true
 from profiles
 on conflict (id) do nothing;

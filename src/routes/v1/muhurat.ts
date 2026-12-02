@@ -113,16 +113,34 @@ muhuratRoute.post("/muhurat/find", async (c) => {
     limit: "2",
   });
   let rules: ReturnType<typeof parseMuhuratRules>;
+  let rulesReviewed = false;
   try {
     const response = await rest(creds, `muhurat_rules?${query}`);
     if (!response.ok) return c.json(rulesUnavailable, 503);
-    const rows = (await response.json()) as Array<{ conditions: unknown }>;
-    rules = rows.length === 1 ? parseMuhuratRules(rows[0]?.conditions) : null;
+    const rows = (await response.json()) as Array<{
+      conditions?: {
+        review?: { reviewer?: string; date?: string; revision?: string };
+        rules?: unknown;
+      };
+    }>;
+    const profile = rows.length === 1 ? rows[0]?.conditions : undefined;
+    rules = parseMuhuratRules(profile);
+    const review = profile?.review;
+    rulesReviewed = Boolean(
+      review?.reviewer && review.date && isCivilDate(review.date) && review.revision === "db84c37",
+    );
   } catch {
     return c.json(rulesUnavailable, 503);
   }
   if (!rules) return c.json(rulesUnavailable, 503);
   return c.json({
-    data: findMuhurats({ ...location, event: event as MuhuratEventType, from, to, rules }),
+    data: findMuhurats({
+      ...location,
+      event: event as MuhuratEventType,
+      from,
+      to,
+      rules,
+      rulesReviewed,
+    }),
   });
 });

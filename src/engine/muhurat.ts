@@ -44,7 +44,7 @@ export interface MuhuratFinderResult {
   timezone: string;
   days: MuhuratDayResult[];
   scope: "calendar_screen";
-  rules_reviewed: false;
+  rules_reviewed: boolean;
   engine_version: string;
 }
 
@@ -298,6 +298,7 @@ export function findMuhurats(
     from: string;
     to: string;
     rules: MuhuratRule[];
+    rulesReviewed?: boolean;
   },
 ): MuhuratFinderResult {
   const { event, from, to, timezone, rules } = input;
@@ -325,7 +326,7 @@ export function findMuhurats(
     timezone,
     days,
     scope: "calendar_screen",
-    rules_reviewed: false,
+    rules_reviewed: input.rulesReviewed === true,
     engine_version: "2.0.0",
   };
 }
