@@ -82,6 +82,68 @@ describe("QB-01 birth-instant solver", () => {
     if (adel.ok) expect(adel.instant.toISOString()).toBe("2008-04-01T23:00:00.000Z"); // DST (UTC+10:30) until 2008-04-06
   });
 
+  test("local times in DST gaps and skipped calendar days are rejected", () => {
+    const gap = validateBirth({
+      date: "2024-03-10",
+      time: "02:30",
+      lat: 40.71,
+      lng: -74.01,
+      tz: "America/New_York",
+      time_disambiguation: "later",
+    });
+    expect(gap).toMatchObject({ ok: false, reason: "nonexistent_time" });
+    const skippedDay = validateBirth({
+      date: "2011-12-30",
+      lat: -13.83,
+      lng: -171.75,
+      tz: "Pacific/Apia",
+    });
+    expect(skippedDay).toMatchObject({ ok: false, reason: "nonexistent_time" });
+  });
+
+  test("repeated local times require an explicit choice, including half-hour folds", () => {
+    const newYork = {
+      date: "2024-11-03",
+      time: "01:30",
+      lat: 40.71,
+      lng: -74.01,
+      tz: "America/New_York",
+    };
+    const lordHowe = {
+      date: "2024-04-07",
+      time: "01:45",
+      lat: -31.54,
+      lng: 159.08,
+      tz: "Australia/Lord_Howe",
+    };
+    for (const [spec, first, second] of [
+      [newYork, "2024-11-03T05:30:00.000Z", "2024-11-03T06:30:00.000Z"],
+      [lordHowe, "2024-04-06T14:45:00.000Z", "2024-04-06T15:15:00.000Z"],
+    ] as const) {
+      expect(validateBirth(spec)).toMatchObject({ ok: false, reason: "ambiguous_time" });
+      expect(validateBirth({ ...spec, time_disambiguation: "earlier" })).toMatchObject({
+        ok: true,
+        instant: new Date(first),
+      });
+      expect(validateBirth({ ...spec, time_disambiguation: "later" })).toMatchObject({
+        ok: true,
+        instant: new Date(second),
+      });
+    }
+  });
+
+  test("historical Indian offsets preserve seconds and wartime changes", () => {
+    const kolkata = { time: "00:05", lat: 22.57, lng: 88.36, tz: "Asia/Kolkata" };
+    expect(validateBirth({ ...kolkata, date: "1900-01-01" })).toMatchObject({
+      ok: true,
+      instant: new Date("1899-12-31T18:43:50.000Z"),
+    });
+    expect(validateBirth({ ...kolkata, date: "1943-07-01" })).toMatchObject({
+      ok: true,
+      instant: new Date("1943-06-30T17:35:00.000Z"),
+    });
+  });
+
   test("invalid dates are rejected, not rolled over", () => {
     expect(isCalendarDate("2025-02-30")).toBe(false);
     expect(isCalendarDate("2025-02-28")).toBe(true);
@@ -360,12 +422,17 @@ describe("D-QB08 ishta devata + karakas", () => {
 describe("antardasha arithmetic + current lookup", () => {
   test("antardashas sum exactly to the mahadasha span, lords run in order", () => {
     const v = vimshottariFromMoon(new Date("1990-06-15T06:30:00Z"));
-    for (const maha of v.mahadashas) {
+    for (const [index, maha] of v.mahadashas.entries()) {
       const subs = antardashasOf(maha);
-      expect(subs).toHaveLength(9);
-      expect(subs[0]?.lord).toBe(maha.lord); // sub cycle starts with the maha lord
+      if (index === 0) {
+        expect(subs.map((sub) => sub.lord)).toEqual(["Moon", "Mars"]);
+        expect(subs[0]?.cycle_start!.getTime()).toBeLessThan(maha.start.getTime());
+      } else {
+        expect(subs).toHaveLength(9);
+        expect(subs[0]?.lord).toBe(maha.lord);
+      }
       const first = subs[0]?.start.getTime() ?? 0;
-      const last = subs[8]?.end.getTime() ?? 0;
+      const last = subs.at(-1)?.end.getTime() ?? 0;
       expect(last - first).toBe(maha.end.getTime() - maha.start.getTime());
       for (let i = 1; i < subs.length; i++) {
         expect(subs[i]?.start.getTime()).toBe(subs[i - 1]?.end.getTime());

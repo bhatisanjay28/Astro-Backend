@@ -1,5 +1,5 @@
 /**
- * GET /api/v1/calculators/{tool} — Epic 4.4 (Tier 1) + Epic 14 output expansion.
+ * POST and legacy GET /api/v1/calculators/{tool} — Epic 4.4 (Tier 1) + Epic 14 output expansion.
  *
  * Birth-instant tools use the same no-PII birth spec as POST /kundli; every
  * route carries a deterministic `interpretation` block (see engine/
@@ -32,26 +32,25 @@ import * as HII from "../../engine/interpretations-hi";
 import type { AppEnv } from "../../env";
 import { isCalendarDate, validateBirth } from "../../lib/birth";
 import { localizeCalcValues } from "../../lib/localize";
+import { type CalculatorParam, calculatorLang, registerCalculator } from "./calculator-request";
 
 export const calculatorsRoute = new Hono<AppEnv>();
 
-/** S24 — ?lang=hi picks the Hindi interpretation layer + localizes values. */
-const langOf = (c: { req: { query(name: string): string | undefined } }): "hi" | "en" =>
-  c.req.query("lang") === "hi" ? "hi" : "en";
 const interp = (lang: "hi" | "en"): typeof ENI => (lang === "hi" ? (HII as typeof ENI) : ENI);
 
 function badRequest(c: any, message: string, details?: unknown) {
   return c.json({ error: { code: "validation_error", message, details } }, 400);
 }
 
-/** Birth params arrive as query strings (GET, cache-friendly, no-PII). */
-function birthFromQuery(c: any): ReturnType<typeof validateBirth> {
+/** Interpret the same birth fields for JSON requests and legacy API clients. */
+function birthFromParams(param: CalculatorParam): ReturnType<typeof validateBirth> {
   return validateBirth({
-    date: c.req.query("date"),
-    time: c.req.query("time") || undefined,
-    lat: Number(c.req.query("lat")),
-    lng: Number(c.req.query("lng")),
-    tz: c.req.query("tz"),
+    date: param("date"),
+    time: param("time") || undefined,
+    time_disambiguation: param("time_disambiguation"),
+    lat: Number(param("lat")),
+    lng: Number(param("lng")),
+    tz: param("tz"),
   });
 }
 
@@ -61,8 +60,8 @@ function kundliInput(birth: { instant: Date; spec: { lat: number; lng: number } 
 
 const DATE_Q_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_Q_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-function requireDate(c: any): string | null {
-  const date = c.req.query("date");
+function requireDate(param: CalculatorParam): string | null {
+  const date = param("date");
   if (!date || !DATE_Q_RE.test(date) || !isCalendarDate(date)) return null;
   return date;
 }
@@ -74,9 +73,9 @@ const CONSENT_META = { consent_note: "Birth details are processed on request and
 // ---------------------------------------------------------------------------
 
 /** GET /calculators/rashi?date&time&lat&lng&tz — Moon sign + nakshatra + meaning. */
-calculatorsRoute.get("/calculators/rashi", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/rashi", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const result = rashiAndNakshatra(birth.instant);
   const dasha = vimshottariFromMoon(birth.instant);
@@ -100,9 +99,9 @@ calculatorsRoute.get("/calculators/rashi", (c) => {
 });
 
 /** GET /calculators/nakshatra?birth= — Moon's nakshatra focus + dasha anchor. */
-calculatorsRoute.get("/calculators/nakshatra", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/nakshatra", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const result = rashiAndNakshatra(birth.instant);
   const dasha = vimshottariFromMoon(birth.instant);
@@ -129,9 +128,9 @@ calculatorsRoute.get("/calculators/nakshatra", (c) => {
 });
 
 /** GET /calculators/lagna?birth= — rising sign (ascendant) + meaning. */
-calculatorsRoute.get("/calculators/lagna", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/lagna", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const input = kundliInput(birth);
   const asc = lagna(input);
@@ -154,9 +153,9 @@ calculatorsRoute.get("/calculators/lagna", (c) => {
 });
 
 /** GET /calculators/vimshottari-dasha?birth= — mahadashas + antardashas + now. */
-calculatorsRoute.get("/calculators/vimshottari-dasha", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/vimshottari-dasha", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const result = vimshottariFromMoon(birth.instant);
   const now = new Date();
@@ -185,11 +184,11 @@ calculatorsRoute.get("/calculators/vimshottari-dasha", (c) => {
 });
 
 /** GET /calculators/sade-sati?birth=[&as_of=YYYY-MM-DD] — Saturn transit status. */
-calculatorsRoute.get("/calculators/sade-sati", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/sade-sati", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
-  const asOfRaw = c.req.query("as_of");
+  const asOfRaw = param("as_of");
   let asOf = new Date();
   if (asOfRaw) {
     if (!DATE_Q_RE.test(asOfRaw) || !isCalendarDate(asOfRaw)) {
@@ -216,9 +215,9 @@ calculatorsRoute.get("/calculators/sade-sati", (c) => {
 });
 
 /** GET /calculators/kaal-sarp?birth= — hemming check with per-planet table. */
-calculatorsRoute.get("/calculators/kaal-sarp", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/kaal-sarp", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const input = kundliInput(birth);
   const positions = planetaryPositions(input);
@@ -242,11 +241,11 @@ calculatorsRoute.get("/calculators/kaal-sarp", (c) => {
 });
 
 /** GET /calculators/mangal-dosha?birth=[&gender=] — Manglik check (raw + cancelled). */
-calculatorsRoute.get("/calculators/mangal-dosha", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/mangal-dosha", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
-  const gender = c.req.query("gender");
+  const gender = param("gender");
   if (gender && !["male", "female", "other"].includes(gender)) {
     return badRequest(c, "gender must be male, female or other (optional, informational)");
   }
@@ -270,9 +269,9 @@ calculatorsRoute.get("/calculators/mangal-dosha", (c) => {
 });
 
 /** GET /calculators/karakas?birth= — Jaimini char karakas + scheme disclosure. */
-calculatorsRoute.get("/calculators/karakas", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/karakas", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const positions = planetaryPositions(kundliInput(birth));
   const karakas = jaiminiKarakas(positions);
@@ -293,9 +292,9 @@ calculatorsRoute.get("/calculators/karakas", (c) => {
 });
 
 /** GET /calculators/ishta-devata?birth= — deity via 12th-from-Karakamsha (P11). */
-calculatorsRoute.get("/calculators/ishta-devata", (c) => {
-  const lang = langOf(c);
-  const birth = birthFromQuery(c);
+registerCalculator(calculatorsRoute, "/calculators/ishta-devata", (c, param) => {
+  const lang = calculatorLang(param);
+  const birth = birthFromParams(param);
   if (!birth.ok) return badRequest(c, birth.message);
   const positions = planetaryPositions(kundliInput(birth));
   const result = ishtaDevata(positions);
@@ -316,10 +315,10 @@ calculatorsRoute.get("/calculators/ishta-devata", (c) => {
 });
 
 /** GET /calculators/moon-phase?date&[time=HH:MM UTC] — phase, illumination, neighbours. */
-calculatorsRoute.get("/calculators/moon-phase", (c) => {
-  const date = requireDate(c);
+registerCalculator(calculatorsRoute, "/calculators/moon-phase", (c, param) => {
+  const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
-  const time = c.req.query("time") || "12:00";
+  const time = param("time") || "12:00";
   if (!TIME_Q_RE.test(time)) return badRequest(c, "time must be HH:MM (24h, UTC)");
   const instant = new Date(`${date}T${time}:00Z`);
   if (Number.isNaN(instant.getTime())) return badRequest(c, "Invalid date");
@@ -328,29 +327,28 @@ calculatorsRoute.get("/calculators/moon-phase", (c) => {
     data: localizeCalcValues(
       {
         ...result,
-        interpretation: interp(langOf(c)).interpretMoonPhase(result.phase),
+        interpretation: interp(calculatorLang(param)).interpretMoonPhase(result.phase),
         engine_version: ENGINE_VERSION,
       },
-      langOf(c),
+      calculatorLang(param),
     ),
     meta: { note: "date and time are interpreted in UTC; time defaults to 12:00 UTC" },
   });
 });
 
 /** GET /calculators/sun-sign?date=[&time&lat&lng&tz] — tropical + Vedic sun sign. */
-calculatorsRoute.get("/calculators/sun-sign", (c) => {
-  const date = requireDate(c);
+registerCalculator(calculatorsRoute, "/calculators/sun-sign", (c, param) => {
+  const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
-  const hasPlace =
-    c.req.query("lat") || c.req.query("lng") || c.req.query("tz") || c.req.query("time");
+  const hasPlace = param("lat") || param("lng") || param("tz") || param("time");
   let instant: Date | undefined;
   if (hasPlace) {
-    const birth = birthFromQuery(c);
+    const birth = birthFromParams(param);
     if (!birth.ok) return badRequest(c, birth.message);
     instant = birth.instant;
   }
   const result = sunSignDetails(date, instant);
-  const lang = langOf(c);
+  const lang = calculatorLang(param);
   return c.json({
     data: localizeCalcValues(
       {
@@ -364,11 +362,11 @@ calculatorsRoute.get("/calculators/sun-sign", (c) => {
 });
 
 /** GET /calculators/destiny-number?date= — Bhagyank + Mulank with lords. */
-calculatorsRoute.get("/calculators/destiny-number", (c) => {
-  const date = requireDate(c);
+registerCalculator(calculatorsRoute, "/calculators/destiny-number", (c, param) => {
+  const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
   const result = destinyNumber(date);
-  const lang = langOf(c);
+  const lang = calculatorLang(param);
   return c.json({
     data: localizeCalcValues(
       {
@@ -389,16 +387,16 @@ calculatorsRoute.get("/calculators/destiny-number", (c) => {
 // ---------------------------------------------------------------------------
 
 /** GET /calculators/transits?lat&lng&tz — planetary positions right now. */
-calculatorsRoute.get("/calculators/transits", (c) => {
-  const tz = c.req.query("tz");
+registerCalculator(calculatorsRoute, "/calculators/transits", (c, param) => {
+  const tz = param("tz");
   if (!tz) return badRequest(c, "tz must be a valid IANA timezone");
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });
   } catch {
     return badRequest(c, "tz must be a valid IANA timezone");
   }
-  const lat = Number(c.req.query("lat"));
-  const lng = Number(c.req.query("lng"));
+  const lat = Number(param("lat"));
+  const lng = Number(param("lng"));
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
     return badRequest(c, "lat must be a number in [-90,90]");
   }

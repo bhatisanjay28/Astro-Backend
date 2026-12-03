@@ -20,29 +20,34 @@ interface MatchResponse {
       verified: boolean;
     };
     manglik: {
-      boy: { is_manglik: boolean };
-      girl: { is_manglik: boolean };
+      boy: { is_manglik: boolean; cancelled: boolean };
+      girl: { is_manglik: boolean; cancelled: boolean };
       note: string;
     };
     engine_version: string;
   };
   meta?: { consent_note: string; verification_note: string };
-  error?: { code: string; message: string };
+  error?: { code: string; message: string; details?: { person: string; reason: string } };
 }
 
-async function postMatch(body: unknown): Promise<{ status: number; json: MatchResponse }> {
+async function postMatch(body: unknown) {
   const res = await app.request("/api/v1/kundli/match", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return { status: res.status, json: (await res.json()) as MatchResponse };
+  return {
+    status: res.status,
+    headers: res.headers,
+    json: (await res.json()) as MatchResponse,
+  };
 }
 
 describe("POST /api/v1/kundli/match", () => {
   it("returns the full Ashtakoota + Manglik envelope", async () => {
-    const { status, json } = await postMatch({ boy: BOY, girl: GIRL });
+    const { status, headers, json } = await postMatch({ boy: BOY, girl: GIRL });
     expect(status).toBe(200);
+    expect(headers.get("Cache-Control")).toBe("no-store");
     const a = json.data?.ashtakoota;
     expect(a).toBeTruthy();
     expect(a?.kootas).toHaveLength(8);
@@ -77,6 +82,36 @@ describe("POST /api/v1/kundli/match", () => {
 
     const badTz = await postMatch({ boy: { ...BOY, tz: "Mars/Olympus" }, girl: GIRL });
     expect(badTz.status).toBe(400);
+
+    const missingTime = await postMatch({ boy: BOY, girl: { ...GIRL, time: undefined } });
+    expect(missingTime.status).toBe(400);
+    expect(missingTime.json.error?.message).toContain("girl: birth time is required");
+  });
+
+  it("tells API callers whose local birth time needs disambiguation", async () => {
+    const boy = {
+      date: "2024-11-03",
+      time: "01:30",
+      lat: 40.71,
+      lng: -74.01,
+      tz: "America/New_York",
+    };
+    const missingChoice = await postMatch({ boy, girl: GIRL });
+    expect(missingChoice.status).toBe(400);
+    expect(missingChoice.json.error?.details).toEqual({ person: "boy", reason: "ambiguous_time" });
+    const resolved = await postMatch({ boy: { ...boy, time_disambiguation: "later" }, girl: GIRL });
+    expect(resolved.status).toBe(200);
+  });
+
+  it("counts only uncancelled Manglik placements in the pairing note", async () => {
+    const { status, json } = await postMatch({
+      boy: BOY,
+      girl: { ...BOY, date: "1990-01-15" },
+    });
+    expect(status).toBe(200);
+    expect(json.data?.manglik.girl.cancelled).toBe(true);
+    expect(json.data?.manglik.boy.is_manglik).toBe(true);
+    expect(json.data?.manglik.note).toContain("One chart has an uncancelled Manglik placement");
   });
 
   it("400s on unsupported engine options", async () => {
@@ -96,5 +131,14 @@ describe("POST /api/v1/kundli/match", () => {
       body: "not json",
     });
     expect(res.status).toBe(400);
+  });
+
+  it("rejects non-object JSON bodies and option values without caching", async () => {
+    for (const body of [null, [], "text", { boy: BOY, girl: GIRL, options: false }]) {
+      const { status, headers, json } = await postMatch(body);
+      expect(status).toBe(400);
+      expect(headers.get("Cache-Control")).toBe("no-store");
+      expect(json.error?.code).toBe("validation_error");
+    }
   });
 });

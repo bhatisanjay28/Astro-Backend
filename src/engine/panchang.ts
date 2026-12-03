@@ -172,6 +172,37 @@ function weekdayOfSunrise(sunrise: Date, timezone: string): number {
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(wd);
 }
 
+/** The five limbs at the birth instant. Vara is unavailable without a nearby sunrise. */
+export function panchangAtBirth(
+  instant: Date,
+  date: string,
+  location: PanchangLocation,
+  longitudes: { moon: number; sun: number },
+) {
+  const difference = (longitudes.moon - longitudes.sun + 360) % 360;
+  const sum = (longitudes.moon + longitudes.sun) % 360;
+  const nakshatra = Math.floor(longitudes.moon / (360 / 27));
+  const yoga = Math.floor(sum / (360 / 27));
+  const karana = Math.floor(difference / 6);
+  let weekday = -1;
+  for (const localDate of [date, shiftCivilDate(date, -1)]) {
+    const start = civilDayStart(localDate, location.timezone);
+    if (!start) continue;
+    const { rise } = sunRiseSet(start, location.latitude, location.longitude);
+    if (rise && rise <= instant && civilDateInZone(rise, location.timezone) === localDate) {
+      weekday = weekdayOfSunrise(rise, location.timezone);
+      break;
+    }
+  }
+  return {
+    tithi: panchangTithiName(Math.floor(difference / 12)),
+    nakshatra: { name: NAKSHATRAS[nakshatra], name_hi: NAKSHATRAS_HI[nakshatra] },
+    yoga: { name: YOGAS[yoga], name_hi: YOGAS_HI[yoga] },
+    karana: { name: karanaName(karana), name_hi: karanaNameHi(karana) },
+    vara: weekday < 0 ? null : { name: VAARS[weekday], name_hi: VAARS_HI[weekday] },
+  };
+}
+
 /** All limb windows inside [from, to) for a cyclic limb driven by `fn`. */
 function limbWindows(
   fn: (d: Date) => number,

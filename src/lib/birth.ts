@@ -1,12 +1,4 @@
-/**
- * Shared birth-input validation + UTC-instant resolution (Epic 4.1, fixed in
- * Epic 14 QB-01). The instant solver interprets a LOCAL date+time in an IANA
- * timezone by drift-correction toward the TARGET wall clock (robust across
- * DST). The old solver drove the wall clock toward midnight and re-added
- * hh:mm afterwards with an inverted whole-day sign — evening births in
- * positive-offset zones (IST ≥ 18:30) converged past the 3-iteration cap and
- * landed on the wrong day.
- */
+/** Shared birth-input validation and IANA wall-clock resolution. */
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -30,7 +22,20 @@ export interface BirthSpec {
 
 export type BirthValidation =
   | { ok: true; instant: Date; spec: BirthSpec }
-  | { ok: false; message: string };
+  | { ok: false; message: string; reason?: "nonexistent_time" | "ambiguous_time" };
+
+const HOUR_MS = 3_600_000;
+
+/** Interpret the local date and time fields as UTC for comparison. */
+function wallClockMs(fmt: Intl.DateTimeFormat, instant: number): number {
+  const parts = Object.fromEntries(
+    fmt.formatToParts(instant).map((part) => [part.type, part.value]),
+  );
+  const year = parts.year?.padStart(4, "0");
+  return Date.parse(
+    `${year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`,
+  );
+}
 
 export function validateBirth(raw: Record<string, unknown> | undefined): BirthValidation {
   if (!raw || typeof raw !== "object") {
@@ -38,6 +43,7 @@ export function validateBirth(raw: Record<string, unknown> | undefined): BirthVa
   }
   const date = raw.date;
   const time = (raw.time as string | undefined) ?? "12:00";
+  const disambiguation = raw.time_disambiguation;
   const lat = raw.lat;
   const lng = raw.lng;
   const tz = raw.tz;
@@ -48,18 +54,11 @@ export function validateBirth(raw: Record<string, unknown> | undefined): BirthVa
   if (typeof time !== "string" || !TIME_RE.test(time)) {
     return { ok: false, message: "time must be HH:mm (24h)" };
   }
+  if (disambiguation !== undefined && disambiguation !== "earlier" && disambiguation !== "later") {
+    return { ok: false, message: "time_disambiguation must be earlier or later" };
+  }
   if (!isCalendarDate(date)) {
     return { ok: false, message: "date is not a valid calendar date" };
-  }
-  // S18 (owner spec): a birth chart needs a past date — reject future births
-  // (UTC-date compare; ISO strings compare lexicographically). Today itself
-  // is valid (someone born earlier today).
-  const todayISO = new Date().toISOString().slice(0, 10);
-  if (date > todayISO) {
-    return {
-      ok: false,
-      message: "date must not be in the future — a birth chart needs a past date",
-    };
   }
   if (typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90) {
     return { ok: false, message: "lat must be a number in [-90,90]" };
@@ -70,46 +69,66 @@ export function validateBirth(raw: Record<string, unknown> | undefined): BirthVa
   if (typeof tz !== "string" || !tz) {
     return { ok: false, message: "tz must be a valid IANA timezone" };
   }
+  let fmt: Intl.DateTimeFormat;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
   } catch {
     return { ok: false, message: "tz must be a valid IANA timezone" };
   }
 
-  const [hh, mm] = time.split(":").map(Number);
-  const targetMinutes = (hh ?? 0) * 60 + (mm ?? 0);
-  const targetDayMs = Date.parse(`${date}T00:00:00Z`);
+  // Calendar validation belongs to the birthplace's local day, including near
+  // the international date line. Existing date-only calculators allow today.
+  const currentSecond = Math.floor(Date.now() / 1000) * 1000;
+  const localToday = new Date(wallClockMs(fmt, currentSecond)).toISOString().slice(0, 10);
+  if (date > localToday) {
+    return {
+      ok: false,
+      message: "date must not be in the future — a birth chart needs a past date",
+    };
+  }
 
-  // Interpret date+time in the given IANA timezone: start by treating the
-  // wall clock as UTC, then correct by the observed offset until the tz-local
-  // clock reads exactly date+time. Converges in 1–2 iterations for real
-  // zones; the cap guards pathological DST jumps. h23 avoids the ICU
-  // "24:00" midnight quirk.
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  let instant = Date.parse(`${date}T${time}:00Z`);
-  for (let i = 0; i < 6; i++) {
-    const parts = Object.fromEntries(
-      fmt.formatToParts(new Date(instant)).map((p) => [p.type, p.value]),
-    );
-    const localMinutes = Number(parts.hour) * 60 + Number(parts.minute) + Number(parts.second) / 60;
-    const localDayMs = Date.parse(`${parts.year}-${parts.month}-${parts.day}T00:00:00Z`);
-    const minuteDrift = localMinutes - targetMinutes;
-    const dayDrift = Math.round((localDayMs - targetDayMs) / 86400000);
-    if (minuteDrift === 0 && dayDrift === 0) break;
-    instant -= minuteDrift * 60000 + dayDrift * 86400000;
+  // Sample offsets on both sides of possible clock changes, including a
+  // date-line jump, then accept only exact wall-clock round trips. Deriving
+  // offsets from seconds preserves pre-standard-time offsets such as +05:21:10.
+  const wallMs = Date.parse(`${date}T${time}:00Z`);
+  const offsets = new Set(
+    [-36, -12, 0, 12, 36].map((hours) => {
+      const sample = wallMs + hours * HOUR_MS;
+      return wallClockMs(fmt, sample) - sample;
+    }),
+  );
+  const matches = [...offsets]
+    .map((offset) => wallMs - offset)
+    .filter((instant) => wallClockMs(fmt, instant) === wallMs)
+    .sort((a, b) => a - b);
+  const first = matches[0];
+  if (first === undefined) {
+    return {
+      ok: false,
+      reason: "nonexistent_time",
+      message:
+        "This local birth time did not occur in the selected timezone. Check the recorded time.",
+    };
+  }
+  if (matches.length > 1 && disambiguation === undefined) {
+    return {
+      ok: false,
+      reason: "ambiguous_time",
+      message: "This local birth time occurred twice. Choose the earlier or later occurrence.",
+    };
   }
   return {
     ok: true,
-    instant: new Date(instant),
+    instant: new Date(disambiguation === "later" ? (matches.at(-1) ?? first) : first),
     spec: { date, time, lat, lng, tz },
   };
 }

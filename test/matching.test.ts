@@ -128,6 +128,13 @@ describe("ashtakoota", () => {
   });
 });
 
+test("Rohini is Antya Nadi and Purva Bhadrapada is Adi Nadi", () => {
+  const rohini = matchProfile({ ...BOY, datetime: new Date("2000-01-17T12:00:00Z") });
+  const purvaBhadrapada = matchProfile({ ...BOY, datetime: new Date("2000-01-12T12:00:00Z") });
+  expect(rohini).toMatchObject({ moon_nakshatra: "Rohini", nadi: "Antya" });
+  expect(purvaBhadrapada).toMatchObject({ moon_nakshatra: "Purva Bhadrapada", nadi: "Adi" });
+});
+
 describe("manglik", () => {
   test("manglik structure for the boy sample", () => {
     const m = manglik(BOY);

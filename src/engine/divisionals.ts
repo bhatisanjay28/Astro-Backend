@@ -17,7 +17,8 @@
 export type DivisionalChart = "D3" | "D7" | "D9" | "D10" | "D12";
 
 function norm(lon: number): number {
-  return ((lon % 360) + 360) % 360;
+  const wrapped = lon % 360;
+  return wrapped < 0 ? wrapped + 360 : wrapped;
 }
 
 function signIdx(lon: number): number {
@@ -56,7 +57,7 @@ export function divisionalSignIndex(lon: number, chart: DivisionalChart): number
     case "D7":
       return saptamshaSignIndex(lon);
     case "D9":
-      return (Math.floor(norm(lon) / 30) * 9 + partOf(lon, 9)) % 12;
+      return Math.floor((norm(lon) * 3) / 10) % 12;
     case "D10":
       return dashamshaSignIndex(lon);
     case "D12":

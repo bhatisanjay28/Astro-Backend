@@ -14,6 +14,7 @@ export function localizeNames<T>(value: T, lang: string | undefined): T {
 }
 
 function walk(value: unknown): unknown {
+  if (value instanceof Date) return value;
   if (Array.isArray(value)) return value.map(walk);
   if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
@@ -71,11 +72,12 @@ export function localizeCalcValues<T>(value: T, lang: string | undefined): T {
 }
 
 function walkValues(value: unknown): unknown {
+  if (value instanceof Date) return value;
   if (Array.isArray(value)) return value.map(walkValues);
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = walkValues(v);
+      out[k] = k === "id" ? v : walkValues(v);
     }
     return out;
   }

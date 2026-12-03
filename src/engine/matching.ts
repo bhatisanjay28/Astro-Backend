@@ -1,12 +1,9 @@
 /**
  * Ashtakoota (36-guna) marriage matching + Manglik dosha (Epic 1.8, PRD §5.5).
  *
- * Pure functions over two birth inputs. All koota tables follow the classical
- * Ashtakoota system as published in standard Muhurta references; where schools
- * differ (gana cross-scores, yoni friendliness, vashya bhakshya), the chosen
- * variant is documented inline and the whole module is flagged
- * `verified: false` pending Jyotishi review (placeholder register P11 — same
- * policy as the Rahu-Kaal tables).
+ * Pure functions over two birth inputs. The eight kootas use the documented
+ * Vyotish scoring variant. The module is flagged `verified: false` pending
+ * specialist review because traditional scoring and cancellation rules vary.
  */
 import { ascendantSidereal } from "./ascendant";
 import { type KundliInput, planetaryPositions } from "./kundli";
@@ -340,14 +337,15 @@ const BHAKOOT_DOSHA = new Set(["2/12", "5/9", "6/8"]);
 
 // ---------------------------------------------------------------------------
 // Table 8 — Nadi (8 points): nakshatra nadi. Same nadi → 0 (Nadi dosha);
-// different → 8.
+// different → 8. The grouping was cross-checked against PyJHora's North
+// Indian Nadi table (https://github.com/naturalstupid/PyJHora/blob/main/src/jhora/horoscope/match/compatibility.py).
 // ---------------------------------------------------------------------------
 
 const NADI_BY_NAKSHATRA: MatchProfile["nadi"][] = [
   "Adi", // 0 Ashwini
   "Madhya", // 1 Bharani
   "Antya", // 2 Krittika
-  "Adi", // 3 Rohini
+  "Antya", // 3 Rohini
   "Madhya", // 4 Mrigashira
   "Adi", // 5 Ardra
   "Adi", // 6 Punarvasu
@@ -368,7 +366,7 @@ const NADI_BY_NAKSHATRA: MatchProfile["nadi"][] = [
   "Antya", // 21 Shravana
   "Madhya", // 22 Dhanishta
   "Adi", // 23 Shatabhisha
-  "Antya", // 24 Purva Bhadrapada
+  "Adi", // 24 Purva Bhadrapada
   "Madhya", // 25 Uttara Bhadrapada
   "Antya", // 26 Revati
 ];

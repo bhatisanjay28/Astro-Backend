@@ -12,6 +12,7 @@ import {
   wholeSignHouses,
 } from "../src/engine";
 import { moonSiderealLon } from "../src/engine/bodies";
+import { combustionOf } from "../src/engine/kundli";
 
 /**
  * QA-mindset validation for Epic 1.3 (PRD §8).
@@ -117,6 +118,8 @@ describe("Navamsha mapping", () => {
   it("parts advance within a sign (9 × 3°20′ per sign)", () => {
     expect(navamshaSignIndex(29.99)).toBe(8); // last navamsha of Aries
     expect(navamshaSignIndex(30.01)).toBe(9); // first of Taurus
+    expect(navamshaSignIndex(10 / 3 - 1e-10)).toBe(0);
+    expect(navamshaSignIndex(10 / 3)).toBe(1);
   });
 });
 
@@ -141,6 +144,17 @@ describe("kundli consistency", () => {
   const birth = new Date("1990-05-15T04:30:00Z"); // 10:00 IST
   const positions = planetaryPositions({ datetime: birth, ...DELHI });
   const lg = lagna({ datetime: birth, ...DELHI });
+
+  it("applies combustion over the zodiac seam and uses the retrograde orb", () => {
+    const mercury = positions.find((p) => p.planet === "Mercury")!;
+    expect(combustionOf({ ...mercury, lon: 349, retrograde: true }, 1)).toEqual({
+      combust: true,
+      separation_deg: 12,
+      orb_deg: 12,
+    });
+    expect(combustionOf({ ...mercury, lon: 348, retrograde: true }, 1)?.combust).toBe(false);
+    expect(combustionOf({ ...mercury, lon: 348, retrograde: false }, 1)?.combust).toBe(true);
+  });
 
   it("has exactly nine grahas with valid ranges", () => {
     expect(positions.length).toBe(9);

@@ -6,6 +6,7 @@ import * as Astronomy from "astronomy-engine";
 import { ascendantSidereal } from "./ascendant";
 import { lahiriAyanamsha } from "./ayanamsha";
 import { moonSiderealLon, sunSiderealLon } from "./bodies";
+import { divisionalSignIndex } from "./divisionals";
 import { NAKSHATRAS } from "./names";
 import { ketuSiderealLon, rahuSiderealLon } from "./nodes";
 
@@ -45,6 +46,25 @@ export interface PlanetPosition {
   nakshatraIndex: number; // 0..26
   pada: number; // 1..4
   retrograde: boolean;
+}
+
+// Natal longitude orbs inspired by Surya Siddhanta IX.6–8 and X.1.
+// Tuple order is direct, retrograde. The Sun and lunar nodes have no natal orb.
+export const COMBUSTION_ORBS: Partial<Record<PlanetName, readonly [number, number]>> = {
+  Moon: [12, 12],
+  Mars: [17, 17],
+  Mercury: [14, 12],
+  Jupiter: [11, 11],
+  Venus: [10, 8],
+  Saturn: [15, 15],
+};
+
+export function combustionOf(position: PlanetPosition, sunLongitude: number) {
+  const orb = COMBUSTION_ORBS[position.planet]?.[position.retrograde ? 1 : 0];
+  if (orb === undefined) return null;
+  const difference = Math.abs(position.lon - sunLongitude);
+  const separation = Math.min(difference, 360 - difference);
+  return { combust: separation <= orb, separation_deg: separation, orb_deg: orb };
 }
 
 export interface LagnaPosition {
@@ -140,7 +160,7 @@ export function planetaryPositions(input: KundliInput): PlanetPosition[] {
   return entries.map(([planet, lon, retrograde]) => {
     const sign = signOf(lon);
     const naks = nakshatraOf(lon);
-    return { planet, lon: Math.round(lon * 1e4) / 1e4, ...sign, ...naks, retrograde };
+    return { planet, lon, ...sign, ...naks, retrograde };
   });
 }
 
@@ -149,7 +169,7 @@ export function lagna(input: KundliInput): LagnaPosition {
   const lon = ascendantSidereal(input.datetime, input.latitude, input.longitude);
   const sign = signOf(lon);
   const naks = nakshatraOf(lon);
-  return { lon: Math.round(lon * 1e4) / 1e4, ...sign, ...naks, house: 1 };
+  return { lon, ...sign, ...naks, house: 1 };
 }
 
 /**
@@ -176,10 +196,7 @@ export function wholeSignHouses(
  * self, dual→5th from self; verified in tests).
  */
 export function navamshaSignIndex(lon: number): number {
-  const norm = ((lon % 360) + 360) % 360;
-  const signIdx = Math.floor(norm / 30);
-  const part = Math.floor((norm - signIdx * 30) / (30 / 9)); // 0..8
-  return (signIdx * 9 + part) % 12;
+  return divisionalSignIndex(lon, "D9");
 }
 
 export { SIGNS };

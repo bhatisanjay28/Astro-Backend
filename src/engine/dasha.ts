@@ -72,6 +72,8 @@ export interface DashaPeriod {
   start: Date;
   end: Date;
   years: number;
+  /** Theoretical start when the displayed first period is clipped at birth. */
+  cycle_start?: Date;
 }
 
 export interface VimshottariResult {
@@ -82,7 +84,8 @@ export interface VimshottariResult {
   mahadashas: DashaPeriod[];
 }
 
-const YEAR_MS = 365.25 * 86400000;
+export const DASHA_YEAR_DAYS = 365.25;
+const YEAR_MS = DASHA_YEAR_DAYS * 86400000;
 
 export function vimshottari(moonLon: number, birth: Date, count = 9): VimshottariResult {
   const norm = ((moonLon % 360) + 360) % 360;
@@ -96,12 +99,14 @@ export function vimshottari(moonLon: number, birth: Date, count = 9): Vimshottar
 
   const mahadashas: DashaPeriod[] = [];
   let cursor = new Date(birth.getTime());
+  const firstEnd = new Date(cursor.getTime() + balance * YEAR_MS);
   // First (partial) period
   mahadashas.push({
     lord: firstLord,
     start: cursor,
-    end: new Date(cursor.getTime() + balance * YEAR_MS),
+    end: firstEnd,
     years: Math.round(balance * 1000) / 1000,
+    cycle_start: new Date(firstEnd.getTime() - firstFull * YEAR_MS),
   });
   cursor = mahadashas[0]!.end;
 
@@ -134,39 +139,52 @@ export function vimshottariFromMoon(birth: Date, count = 9): VimshottariResult {
 // Antardashas + current-position lookup (Epic 14, S14-1b).
 // ---------------------------------------------------------------------------
 
-export interface AntardashaPeriod {
-  lord: string;
-  start: Date;
-  end: Date;
-  years: number;
-}
+export type AntardashaPeriod = DashaPeriod;
 
 /**
- * Antardasha (sub-period) sequence of one mahadasha: runs in DASHA_ORDER
- * starting with the maha lord; each length = maha span × (sub years / 120).
- * For the balance-truncated first mahadasha every antardasha scales
- * proportionally, so the sub-periods always sum exactly to the maha span.
+ * Each level starts with its parent's lord and apportions the parent's full
+ * span by Vimshottari weights. Clip descendants only after finding their
+ * theoretical boundaries, so birth does not restart the subperiod sequence.
  */
-export function antardashasOf(maha: DashaPeriod): AntardashaPeriod[] {
-  const lordIdx = DASHA_ORDER.indexOf(maha.lord as (typeof DASHA_ORDER)[number]);
-  const spanMs = maha.end.getTime() - maha.start.getTime();
-  const out: AntardashaPeriod[] = [];
+function dashaChildren(parent: DashaPeriod): DashaPeriod[] {
+  const lordIdx = DASHA_ORDER.indexOf(parent.lord as (typeof DASHA_ORDER)[number]);
+  const visibleStart = parent.start.getTime();
+  const origin = (parent.cycle_start ?? parent.start).getTime();
+  const spanMs = parent.end.getTime() - origin;
+  const out: DashaPeriod[] = [];
   // Cumulative boundaries (not per-step accumulation) so the sub-periods sum
   // to the maha span with zero float drift.
   let cumulativeYears = 0;
   for (let i = 0; i < 9; i++) {
     const lord = DASHA_ORDER[(lordIdx + i) % 9]!;
-    const startMs = maha.start.getTime() + (spanMs * cumulativeYears) / 120;
+    const startMs = Math.trunc(origin + (spanMs * cumulativeYears) / 120);
     cumulativeYears += DASHA_YEARS[lord];
-    const endMs = maha.start.getTime() + (spanMs * cumulativeYears) / 120;
+    const endMs = Math.trunc(origin + (spanMs * cumulativeYears) / 120);
+    if (endMs <= visibleStart) continue;
+    const start = Math.max(visibleStart, startMs);
     out.push({
       lord,
-      start: new Date(startMs),
+      start: new Date(start),
       end: new Date(endMs),
-      years: Math.round(((endMs - startMs) / YEAR_MS) * 1000) / 1000,
+      years: Math.round(((endMs - start) / YEAR_MS) * 1000) / 1000,
+      ...(start !== startMs ? { cycle_start: new Date(startMs) } : {}),
     });
   }
   return out;
+}
+
+export function antardashasOf(maha: DashaPeriod): AntardashaPeriod[] {
+  return dashaChildren(maha);
+}
+
+export function vimshottariHierarchy(mahadashas: DashaPeriod[]) {
+  return mahadashas.map((maha) => ({
+    ...maha,
+    antardashas: antardashasOf(maha).map((antar) => ({
+      ...antar,
+      pratyantardashas: dashaChildren(antar),
+    })),
+  }));
 }
 
 export interface DashaCurrent {
@@ -192,7 +210,8 @@ export function vimshottariCurrent(mahadashas: DashaPeriod[], now: Date): DashaC
   const sub = subs.find((s) => t >= s.start.getTime() && t < s.end.getTime());
   if (!sub) return null;
   const idx = subs.indexOf(sub);
-  const nextSub = subs[idx + 1] ?? null;
+  const nextMaha = mahadashas[mahadashas.indexOf(maha) + 1];
+  const nextSub = subs[idx + 1] ?? (nextMaha ? antardashasOf(nextMaha)[0] : undefined);
   const fraction = (t - sub.start.getTime()) / (sub.end.getTime() - sub.start.getTime());
   return {
     mahadasha_lord: maha.lord,

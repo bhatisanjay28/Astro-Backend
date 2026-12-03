@@ -5,8 +5,8 @@
  *   LST  = GST + longitude/15            (GST from astronomy-engine SiderealTime)
  *   RAMC = LST × 15°
  *   ASC  = atan2( cos(RAMC), −( sin(RAMC)·cos(ε) + tan(φ)·sin(ε) ) )
- *   ε    = mean obliquity (23.4392911° − 0.0130042°·T, J2000 linear term —
- *          sufficient arc-minute precision for 1900–2100)
+ *   ε    = true obliquity, consistent with apparent sidereal time
+ *   Choose the eastern of the two ecliptic/horizon intersections.
  * Sidereal ASC = ASC_tropical − Lahiri ayanamsha.
  *
  * VALIDATION anchor: at the exact instant of sunrise the ascendant must equal
@@ -34,13 +34,16 @@ const DEG = 180 / Math.PI;
 /** Tropical ascendant longitude (degrees, 0–360). */
 export function ascendantTropical(date: Date, latitude: number, longitudeEast: number): number {
   const ramc = localSiderealTimeDeg(date, longitudeEast); // deg
-  const eps = meanObliquity(date);
+  const eps = Astronomy.e_tilt(Astronomy.MakeTime(date)).tobl * RAD;
   const sinR = Math.sin(ramc * RAD);
   const cosR = Math.cos(ramc * RAD);
   const tanPhi = Math.tan(latitude * RAD);
   const y = cosR;
-  const x = -(sinR * Math.cos(eps * RAD) + tanPhi * Math.sin(eps * RAD));
-  let asc = Math.atan2(y, x) * DEG;
+  const x = -(sinR * Math.cos(eps) + tanPhi * Math.sin(eps));
+  const intersection = Math.atan2(y, x);
+  const eastProjection =
+    -sinR * Math.cos(intersection) + cosR * Math.sin(intersection) * Math.cos(eps);
+  let asc = intersection * DEG + (eastProjection < 0 ? 180 : 0);
   asc = ((asc % 360) + 360) % 360;
   return asc;
 }

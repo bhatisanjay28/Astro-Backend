@@ -16,7 +16,7 @@ export interface EngineConfig {
   ayanamsha: "lahiri";
   month_system: "amanta" | "purnimanta";
   house_system: "whole_sign";
-  chart_style: "north_indian" | "south_indian";
+  chart_style: "north_indian" | "south_indian" | "east_indian";
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -39,7 +39,7 @@ export const ENGINE_CONFIG_ALLOWED: Record<EngineConfigKey, string[]> = {
   ayanamsha: ["lahiri"],
   month_system: ["amanta", "purnimanta"],
   house_system: ["whole_sign"],
-  chart_style: ["north_indian", "south_indian"],
+  chart_style: ["north_indian", "south_indian", "east_indian"],
 };
 
 export interface EngineConfigResolution {
