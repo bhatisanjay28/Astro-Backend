@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env";
+import { panchangEdgeCache } from "./lib/panchang-edge-cache";
 import { rateLimitExceeded } from "./lib/rate-limit";
 import { apiRoute } from "./routes/api";
 import { healthRoute } from "./routes/health";
@@ -45,6 +46,7 @@ app.use("/api/*", async (c, next) => {
       ? ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
       : ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
+    exposeHeaders: ["X-RateLimit-Limit", "X-RateLimit-Window", "Retry-After", "Server-Timing"],
   })(c, next);
 });
 
@@ -73,10 +75,13 @@ app.use("/api/*", async (c, next) => {
       path,
     );
   const limiter = c.env?.CALCULATION_RATE_LIMIT;
-  const edgeLimited =
-    calculation && limiter && !c.env?.RATE_LIMIT_DISABLED
-      ? !(await limiter.limit({ key: `${path}:${ip}` })).success
-      : false;
+  let edgeLimited = false;
+  if (calculation && limiter && !c.env?.RATE_LIMIT_DISABLED) {
+    // These values describe the CALCULATION_RATE_LIMIT binding in wrangler.jsonc.
+    c.header("X-RateLimit-Limit", "60");
+    c.header("X-RateLimit-Window", "60");
+    edgeLimited = !(await limiter.limit({ key: `${path}:${ip}` })).success;
+  }
   if (edgeLimited || rateLimitExceeded(path, ip, (c.env ?? {}) as Record<string, unknown>)) {
     c.header("Retry-After", "60");
     c.header("Cache-Control", "no-store");
@@ -87,6 +92,9 @@ app.use("/api/*", async (c, next) => {
   }
   await next();
 });
+
+app.get("/api/v1/panchang", panchangEdgeCache);
+app.get("/api/v1/panchang/month", panchangEdgeCache);
 
 app.route("/", healthRoute);
 app.route("/", apiRoute);

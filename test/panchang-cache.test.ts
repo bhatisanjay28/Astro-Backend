@@ -184,3 +184,88 @@ describe("security headers (Epic 7.2)", () => {
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
 });
+
+it("shares city results without mixing languages, CORS headers or rate limits", async () => {
+  const storage = new Map<string, Response>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", {
+    configurable: true,
+    value: {
+      default: {
+        match: async (key: Request) => storage.get(key.url)?.clone(),
+        put: async (key: Request, response: Response) => {
+          storage.set(key.url, response);
+        },
+      },
+    },
+  });
+  let cityLookups = 0;
+  let limitChecks = 0;
+  let blocked = false;
+  mockSupabase((url) => {
+    if (url.includes("/rest/v1/cities?")) {
+      cityLookups++;
+      return json(CITY);
+    }
+    if (url.includes("panchang_cache?city_id")) {
+      return json([
+        {
+          payload: { name: "Test", name_hi: "Translated", engine_version: ENGINE_VERSION },
+          engine_version: ENGINE_VERSION,
+          computed_at: "2025-11-19T00:00:00Z",
+        },
+      ]);
+    }
+    return undefined;
+  });
+  const env = {
+    ...BINDINGS,
+    CALCULATION_RATE_LIMIT: {
+      limit: async () => {
+        limitChecks++;
+        return { success: !blocked };
+      },
+    },
+  };
+  const path = "/api/v1/panchang";
+  const dated = path + "?city=new-delhi&date=2025-11-20";
+  try {
+    const miss = await app.request(dated, { headers: { Origin: "https://vyotish.com" } }, env);
+    expect(miss.headers.get("Server-Timing")).toBe('vyotish-panchang;desc="MISS"');
+    expect(miss.headers.get("X-RateLimit-Limit")).toBe("60");
+    const hit = await app.request(
+      path + "?lang=en&date=2025-11-20&city=new-delhi",
+      {
+        headers: { Origin: "https://www.vyotish.com" },
+      },
+      env,
+    );
+    expect(hit.headers.get("Server-Timing")).toBe('vyotish-panchang;desc="HIT"');
+    expect(hit.headers.get("Access-Control-Allow-Origin")).toBe("https://www.vyotish.com");
+    expect(await hit.json()).toEqual(await miss.json());
+    expect(cityLookups).toBe(1);
+
+    const hindi = await app.request(dated + "&lang=hi", {}, env);
+    expect(((await hindi.json()) as { data: { name: string } }).data.name).toBe("Translated");
+    const privateResponse = await app.request(
+      dated,
+      { headers: { Authorization: "Bearer test" } },
+      env,
+    );
+    expect(privateResponse.headers.has("Server-Timing")).toBe(false);
+    expect(privateResponse.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(cityLookups).toBe(3);
+    expect(storage.size).toBe(2);
+
+    blocked = true;
+    const limited = await app.request(dated, {}, env);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBe("60");
+    expect(limited.headers.get("Cache-Control")).toBe("no-store");
+    expect(limitChecks).toBe(5);
+    expect(cityLookups).toBe(3);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "caches", original);
+    else Reflect.deleteProperty(globalThis, "caches");
+  }
+});
