@@ -8,9 +8,9 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { parseValidatedPhone } from "../../lib/phone";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
-const PHONE_RE = /^\+?[\d\s()-]+$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const WINDOW_MS = 10 * 60 * 1000;
@@ -38,29 +38,23 @@ interface PersonBody {
   message?: unknown;
 }
 
-function personProblems(body: PersonBody): string[] {
+function personProblems(body: PersonBody, phone: string | null): string[] {
   const problems: string[] = [];
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   if (name.length < 2 || name.length > 120) problems.push("name must be 2–120 characters");
-  const phoneDigits = phone.replace(/\D/g, "").length;
-  if (!PHONE_RE.test(phone) || phoneDigits < 7 || phoneDigits > 15) {
-    problems.push("phone must contain 7 to 15 digits");
-  }
+  if (!phone) problems.push("phone must be a valid phone number");
   if (email && !EMAIL_RE.test(email)) problems.push("email must be a valid email address");
   return problems;
 }
 
 function personFields(body: PersonBody): {
   name: string;
-  phone: string;
   email: string | null;
   message: string | null;
 } {
   return {
     name: (typeof body.name === "string" ? body.name : "").trim(),
-    phone: (typeof body.phone === "string" ? body.phone : "").trim(),
     email: typeof body.email === "string" && body.email.trim() ? body.email.trim() : null,
     message: typeof body.message === "string" && body.message.trim() ? body.message.trim() : null,
   };
@@ -89,10 +83,11 @@ requestsRoute.post("/requests/consultation", async (c) => {
   } catch {
     return c.json({ error: { code: "validation_error", message: "Body must be JSON" } }, 400);
   }
-  const problems = personProblems(body);
-  const topic = typeof body.topic === "string" ? body.topic.trim() : "";
+  const phone = parseValidatedPhone(body?.phone)?.number ?? null;
+  const problems = personProblems(body ?? {}, phone);
+  const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
   if (topic.length < 2 || topic.length > 200) problems.push("topic is required (2–200 characters)");
-  if (problems.length > 0) {
+  if (!phone || problems.length > 0) {
     return c.json(
       { error: { code: "validation_error", message: "Validation failed", details: problems } },
       400,
@@ -133,7 +128,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
   const insert = {
     astrologer_id: astrologerId,
     name: p.name,
-    phone: p.phone,
+    phone,
     email: p.email,
     topic,
     preferred_date:
@@ -205,8 +200,9 @@ requestsRoute.post("/requests/puja", async (c) => {
   } catch {
     return c.json({ error: { code: "validation_error", message: "Body must be JSON" } }, 400);
   }
-  const problems = personProblems(body);
-  if (problems.length > 0) {
+  const phone = parseValidatedPhone(body?.phone)?.number ?? null;
+  const problems = personProblems(body ?? {}, phone);
+  if (!phone || problems.length > 0) {
     return c.json(
       { error: { code: "validation_error", message: "Validation failed", details: problems } },
       400,
@@ -249,7 +245,7 @@ requestsRoute.post("/requests/puja", async (c) => {
     name: p.name,
     gotra:
       typeof body.gotra === "string" && body.gotra.trim() ? body.gotra.trim().slice(0, 80) : null,
-    phone: p.phone,
+    phone,
     email: p.email,
     date: typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null,
     location:

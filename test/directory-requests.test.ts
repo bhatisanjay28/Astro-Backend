@@ -135,6 +135,7 @@ describe("POST /api/v1/requests/consultation", () => {
     expect(json.data.status).toBe("received");
     expect(lastInsert?.body.astrologer_id).toBe("astro-uuid");
     expect(lastInsert?.body.name).toBe("Test Person");
+    expect(lastInsert?.body.phone).toBe("+919876543210");
   });
 
   it("400s on invalid phone and missing topic", async () => {
@@ -192,6 +193,7 @@ describe("POST /api/v1/requests/puja", () => {
     expect(lastInsert?.body.puja_id).toBe("puja-uuid");
     expect(lastInsert?.body.gotra).toBe("Kashyap");
     expect(lastInsert?.body.date).toBe("2026-12-01");
+    expect(lastInsert?.body.phone).toBe("+919876543210");
   });
 
   it("400s on a bad email", async () => {
@@ -206,6 +208,62 @@ describe("POST /api/v1/requests/puja", () => {
     );
     expect(res.status).toBe(400);
   });
+});
+
+describe("booking phone validation", () => {
+  const bindings = { ...BINDINGS, RATE_LIMIT_DISABLED: "1" };
+  for (const kind of ["consultation", "puja"]) {
+    for (const phone of [
+      "",
+      "12345",
+      "+915876543210",
+      "+9198765432",
+      "+9198765432101",
+      "+19876543210",
+    ]) {
+      it(`rejects ${phone || "an empty phone"} on ${kind} before persistence`, async () => {
+        mockSupabase((path, init) => {
+          lastInsert = { path, body: JSON.parse(init?.body ?? "{}") };
+          return [{ id: "req-uuid" }];
+        });
+        const res = await app.request(
+          `/api/v1/requests/${kind}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: "Test User", phone, topic: "Career guidance" }),
+          },
+          bindings,
+        );
+        expect(res.status).toBe(400);
+        const json = (await res.json()) as { error: { details: string[] } };
+        expect(json.error.details).toContain("phone must be a valid phone number");
+        expect(lastInsert).toBeNull();
+      });
+    }
+
+    it(`normalizes a valid US phone on ${kind}`, async () => {
+      mockSupabase((path, init) => {
+        lastInsert = { path, body: JSON.parse(init?.body ?? "{}") };
+        return [{ id: "req-uuid" }];
+      });
+      const res = await app.request(
+        `/api/v1/requests/${kind}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Test User",
+            phone: "+1 (415) 555-2671",
+            topic: "Career guidance",
+          }),
+        },
+        bindings,
+      );
+      expect(res.status).toBe(201);
+      expect(lastInsert?.body.phone).toBe("+14155552671");
+    });
+  }
 });
 
 describe("GET /api/v1/festivals (Epic 3.2b)", () => {

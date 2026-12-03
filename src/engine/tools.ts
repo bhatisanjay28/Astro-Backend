@@ -759,7 +759,10 @@ export function numberCompatibility(
  *  0) BEFORE summing when what remains is a 10-digit number starting 6–9
  *  (Epic 14 QN-01: "+91 98765 43210" used to sum to 55/1 instead of 45/9).
  *  Anything else is summed raw; callers validate length. */
-export function mobileNumerology(digits: string): {
+export function mobileNumerology(
+  digits: string,
+  nationalNumber?: string,
+): {
   raw: string;
   digits_clean: string;
   prefix_stripped: string | null;
@@ -772,7 +775,14 @@ export function mobileNumerology(digits: string): {
   const compact = digits.replace(/[^\d+]/g, "");
   let clean = compact.replace(/\D/g, "");
   let stripped: string | null = null;
-  if (/^\+91\d{10}$/.test(compact) || /^91\d{10}$/.test(compact) || /^0\d{10}$/.test(compact)) {
+  if (nationalNumber !== undefined) {
+    if (clean !== nationalNumber) stripped = nationalNumber;
+    clean = nationalNumber;
+  } else if (
+    /^\+91\d{10}$/.test(compact) ||
+    /^91\d{10}$/.test(compact) ||
+    /^0\d{10}$/.test(compact)
+  ) {
     stripped = compact.slice(compact.length - 10);
     clean = stripped;
   }
@@ -786,7 +796,7 @@ export function mobileNumerology(digits: string): {
     root,
     lord: NUMBER_LORDS[root - 1] ?? "Sun",
     length_warning:
-      clean.length === 10
+      nationalNumber !== undefined || clean.length === 10
         ? null
         : `The number has ${clean.length} digits — readings are calibrated for 10-digit mobiles.`,
     note: "Chaldean digit-sum of the mobile number with its planetary lord. For entertainment; no service-quality claim.",

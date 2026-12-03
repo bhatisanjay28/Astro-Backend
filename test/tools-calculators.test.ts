@@ -215,6 +215,30 @@ describe("GET /api/v1/calculators routes", () => {
     }
   });
 
+  it("validates phone inputs and sums only national digits in mobile numerology", async () => {
+    const endpoint = "/api/v1/calculators/mobile-numerology";
+    const bad = await app.request(`${endpoint}?digits=12345`);
+    expect(bad.status).toBe(400);
+    const good = await app.request(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ digits: "+14155552671" }),
+    });
+    expect(good.status).toBe(200);
+    const { data } = (await good.json()) as {
+      data: {
+        digits_clean: string;
+        prefix_stripped: string;
+        sum: number;
+        length_warning: string | null;
+      };
+    };
+    expect(data.digits_clean).toBe("4155552671");
+    expect(data.prefix_stripped).toBe("4155552671");
+    expect(data.sum).toBe(41);
+    expect(data.length_warning).toBeNull();
+  });
+
   it("transits returns 9 grahas at now", async () => {
     const res = await app.request(
       "/api/v1/calculators/transits?lat=28.6139&lng=77.209&tz=Asia/Kolkata",

@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "astronomy-engine": "^2.1.19",
-    "hono": "^4.13.19"
+    "hono": "^4.13.19",
+    "libphonenumber-js": "1.13.18"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

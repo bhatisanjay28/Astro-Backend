@@ -25,6 +25,7 @@ import * as HII from "../../engine/interpretations-hi";
 import type { AppEnv } from "../../env";
 import { isCalendarDate } from "../../lib/birth";
 import { localizeCalcValues } from "../../lib/localize";
+import { parseValidatedPhone } from "../../lib/phone";
 import { type CalculatorParam, calculatorLang, registerCalculator } from "./calculator-request";
 
 export const calculatorsQuickRoute = new Hono<AppEnv>();
@@ -172,11 +173,9 @@ registerCalculator(calculatorsQuickRoute, "/calculators/vehicle-plate", (c, para
 /** GET /calculators/mobile-numerology?digits= — Chaldean digit sum (prefix stripped). */
 registerCalculator(calculatorsQuickRoute, "/calculators/mobile-numerology", (c, param) => {
   const digits = param("digits") ?? "";
-  const clean = digits.replace(/\D/g, "");
-  if (clean.length < 3 || clean.length > 15) {
-    return badRequest(c, "digits must contain 3–15 numeric characters");
-  }
-  const result = mobileNumerology(digits);
+  const phone = parseValidatedPhone(digits);
+  if (!phone) return badRequest(c, "Enter a valid phone number");
+  const result = mobileNumerology(digits, phone.nationalNumber);
   if (result.sum === 0) return badRequest(c, "digits must sum to a positive value");
   const lang = calculatorLang(param);
   return c.json({
