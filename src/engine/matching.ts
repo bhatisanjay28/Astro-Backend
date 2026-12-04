@@ -1,5 +1,5 @@
 import { ascendantSidereal } from "./ascendant";
-import { type KundliInput, navamshaSignIndex, planetaryPositions } from "./kundli";
+import { type KundliInput, navamshaSignIndex, planetaryPositions, signOf } from "./kundli";
 import {
   BHAKOOT_DOSHA,
   ENEMIES,
@@ -424,5 +424,5 @@ export function matchCharts(boy: KundliInput, girl: KundliInput) {
 // Retain the Kundli Manglik calculation's existing ascendant classification.
 function lagnaFor(input: KundliInput): number {
   const lon = ascendantSidereal(input.datetime, input.latitude, input.longitude);
-  return Math.floor((((lon % 360) + 360) % 360) / 30);
+  return signOf(lon).signIndex;
 }

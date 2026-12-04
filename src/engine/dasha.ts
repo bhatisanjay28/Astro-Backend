@@ -9,9 +9,8 @@
  *    Moon's position within its nakshatra.
  */
 import { moonSiderealLon } from "./bodies";
+import { normalizeLongitude, zodiacBoundary, zodiacSection } from "./longitude";
 import { NAKSHATRAS } from "./names";
-
-const NAKSHATRA_SPAN = 360 / 27;
 
 export const DASHA_ORDER = [
   "Ketu",
@@ -88,14 +87,15 @@ export const DASHA_YEAR_DAYS = 365.25;
 const YEAR_MS = DASHA_YEAR_DAYS * 86400000;
 
 export function vimshottari(moonLon: number, birth: Date, count = 9): VimshottariResult {
-  const norm = ((moonLon % 360) + 360) % 360;
-  const nIdx = Math.floor(norm / NAKSHATRA_SPAN);
-  const within = norm - nIdx * NAKSHATRA_SPAN;
-  const fractionElapsed = within / NAKSHATRA_SPAN;
+  const longitude = normalizeLongitude(moonLon);
+  const nIdx = zodiacSection(longitude, 27);
+  const startLongitude = zodiacBoundary(nIdx, 27);
+  const endLongitude = zodiacBoundary(nIdx + 1, 27);
+  const fractionRemaining = (endLongitude - longitude) / (endLongitude - startLongitude);
   const firstLord = NAKSHATRA_LORDS[nIdx] ?? "Ketu";
   const firstIdx = DASHA_ORDER.indexOf(firstLord as (typeof DASHA_ORDER)[number]);
   const firstFull = DASHA_YEARS[firstLord as keyof typeof DASHA_YEARS];
-  const balance = firstFull * (1 - fractionElapsed);
+  const balance = firstFull * fractionRemaining;
 
   const mahadashas: DashaPeriod[] = [];
   let cursor = new Date(birth.getTime());

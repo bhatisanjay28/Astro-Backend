@@ -13,6 +13,7 @@
  * shifting Rahu/Ketu by the full ayanamsha (≈24.2°).
  */
 import { toSidereal } from "./ayanamsha";
+import { normalizeLongitude } from "./longitude";
 
 const J2000_JD = 2451545.0;
 
@@ -25,7 +26,7 @@ function julianCenturies(date: Date): number {
 export function rahuMeanLon(date: Date): number {
   const T = julianCenturies(date);
   const omega = 125.0445479 - 1934.1362891 * T + 0.0020754 * T * T - (T * T * T) / 467441;
-  return ((omega % 360) + 360) % 360;
+  return normalizeLongitude(omega);
 }
 
 /** Mean ascending node, SIDEREAL (Lahiri) longitude — use for chart positions. */
@@ -35,5 +36,5 @@ export function rahuSiderealLon(date: Date): number {
 
 /** Mean descending node, SIDEREAL (Lahiri) longitude. */
 export function ketuSiderealLon(date: Date): number {
-  return (((rahuSiderealLon(date) + 180) % 360) + 360) % 360;
+  return normalizeLongitude(rahuSiderealLon(date) + 180);
 }

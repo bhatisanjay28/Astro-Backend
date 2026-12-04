@@ -9,6 +9,7 @@
  *  - Day-segment tables (Rahu Kaal etc.) use the widely-published proportional
  *    method and carry `verified: false` until Jyotishi review (P11).
  */
+
 import {
   elongation,
   moonRiseSet,
@@ -22,6 +23,7 @@ import { civilDateInZone, civilDayStart, shiftCivilDate } from "./civil-date";
 import { findWrappedCrossing, nextCrossing } from "./finders";
 import { hinduCalendar, type LocalizedName } from "./hinduCalendar";
 import { type HoraSlot, horaDay } from "./hora";
+import { zodiacSection } from "./longitude";
 import {
   daySegmentTables,
   karanaName,
@@ -131,7 +133,7 @@ function panchangTithiName(index: number) {
 export function panchangCalendarDay(date: string, location: PanchangLocation) {
   const { sunrise } = vedicDay(date, location);
   const tithi = Math.floor(elongation(sunrise) / 12);
-  const nakshatra = Math.floor(moonSiderealLon(sunrise) / (360 / 27));
+  const nakshatra = zodiacSection(moonSiderealLon(sunrise), 27);
   return {
     date,
     tithi: panchangTithiName(tithi),
@@ -181,7 +183,7 @@ export function panchangAtBirth(
 ) {
   const difference = (longitudes.moon - longitudes.sun + 360) % 360;
   const sum = (longitudes.moon + longitudes.sun) % 360;
-  const nakshatra = Math.floor(longitudes.moon / (360 / 27));
+  const nakshatra = zodiacSection(longitudes.moon, 27);
   const yoga = Math.floor(sum / (360 / 27));
   const karana = Math.floor(difference / 6);
   let weekday = -1;

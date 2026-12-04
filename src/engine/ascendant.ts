@@ -14,7 +14,8 @@
  * tests across dates/locations.
  */
 import * as Astronomy from "astronomy-engine";
-import { lahiriAyanamsha } from "./ayanamsha";
+import { toSidereal } from "./ayanamsha";
+import { normalizeLongitude } from "./longitude";
 
 /** Mean obliquity of the ecliptic (degrees), J2000 linear term. */
 export function meanObliquity(date: Date): number {
@@ -43,12 +44,10 @@ export function ascendantTropical(date: Date, latitude: number, longitudeEast: n
   const intersection = Math.atan2(y, x);
   const eastProjection =
     -sinR * Math.cos(intersection) + cosR * Math.sin(intersection) * Math.cos(eps);
-  let asc = intersection * DEG + (eastProjection < 0 ? 180 : 0);
-  asc = ((asc % 360) + 360) % 360;
-  return asc;
+  return normalizeLongitude(intersection * DEG + (eastProjection < 0 ? 180 : 0));
 }
 
 /** Sidereal ascendant longitude (degrees, 0–360) — the Lagna. */
 export function ascendantSidereal(date: Date, latitude: number, longitudeEast: number): number {
-  return (ascendantTropical(date, latitude, longitudeEast) - lahiriAyanamsha(date) + 360) % 360;
+  return toSidereal(ascendantTropical(date, latitude, longitudeEast), date);
 }

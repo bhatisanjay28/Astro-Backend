@@ -4,9 +4,10 @@
  */
 import * as Astronomy from "astronomy-engine";
 import { ascendantSidereal } from "./ascendant";
-import { lahiriAyanamsha } from "./ayanamsha";
+import { toSidereal } from "./ayanamsha";
 import { moonSiderealLon, sunSiderealLon } from "./bodies";
 import { divisionalSignIndex } from "./divisionals";
+import { zodiacSection } from "./longitude";
 import { NAKSHATRAS } from "./names";
 import { ketuSiderealLon, rahuSiderealLon } from "./nodes";
 
@@ -24,7 +25,6 @@ const SIGNS = [
   "Aquarius",
   "Pisces",
 ];
-const NAKSHATRA_SPAN = 360 / 27;
 
 export type PlanetName =
   | "Sun"
@@ -93,7 +93,7 @@ function geocentricLon(planet: Astronomy.Body, date: Date): number {
 
 function siderealBody(planet: Astronomy.Body, date: Date): number {
   const tropical = geocentricLon(planet, date);
-  return (tropical - lahiriAyanamsha(date) + 360) % 360;
+  return toSidereal(tropical, date);
 }
 
 function isRetrograde(planet: Astronomy.Body, date: Date): boolean {
@@ -106,7 +106,7 @@ function isRetrograde(planet: Astronomy.Body, date: Date): boolean {
 }
 
 export function signOf(lon: number): { sign: string; signIndex: number } {
-  const idx = Math.floor((((lon % 360) + 360) % 360) / 30);
+  const idx = zodiacSection(lon, 12);
   return { sign: SIGNS[idx] ?? "Aries", signIndex: idx };
 }
 
@@ -115,10 +115,9 @@ export function nakshatraOf(lon: number): {
   nakshatraIndex: number;
   pada: number;
 } {
-  const norm = ((lon % 360) + 360) % 360;
-  const nIdx = Math.floor(norm / NAKSHATRA_SPAN);
-  const within = norm - nIdx * NAKSHATRA_SPAN;
-  const pada = Math.min(4, Math.floor(within / (NAKSHATRA_SPAN / 4)) + 1);
+  const section = zodiacSection(lon, 108);
+  const nIdx = Math.floor(section / 4);
+  const pada = (section % 4) + 1;
   return { nakshatra: NAKSHATRAS[nIdx] ?? "Ashwini", nakshatraIndex: nIdx, pada };
 }
 
@@ -180,10 +179,10 @@ export function wholeSignHouses(
   positions: PlanetPosition[],
   lagnaLon: number,
 ): Record<string, number> {
-  const lagnaSign = Math.floor((((lagnaLon % 360) + 360) % 360) / 30);
+  const lagnaSign = zodiacSection(lagnaLon, 12);
   const out: Record<string, number> = {};
   for (const p of positions) {
-    const signIdx = Math.floor((((p.lon % 360) + 360) % 360) / 30);
+    const signIdx = zodiacSection(p.lon, 12);
     out[p.planet] = ((signIdx - lagnaSign + 12) % 12) + 1;
   }
   return out;

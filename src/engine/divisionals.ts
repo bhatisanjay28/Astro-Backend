@@ -14,19 +14,16 @@
  *  (Classical parity: Aries = odd, i.e. signIndex % 2 === 0.)
  */
 
+import { zodiacSection } from "./longitude";
+
 export type DivisionalChart = "D3" | "D7" | "D9" | "D10" | "D12";
 
-function norm(lon: number): number {
-  const wrapped = lon % 360;
-  return wrapped < 0 ? wrapped + 360 : wrapped;
-}
-
 function signIdx(lon: number): number {
-  return Math.floor(norm(lon) / 30) % 12;
+  return zodiacSection(lon, 12);
 }
 
 function partOf(lon: number, parts: number): number {
-  return Math.floor((norm(lon) - signIdx(lon) * 30) / (30 / parts));
+  return zodiacSection(lon, 12 * parts) % parts;
 }
 
 export function drekkanaSignIndex(lon: number): number {
@@ -57,7 +54,7 @@ export function divisionalSignIndex(lon: number, chart: DivisionalChart): number
     case "D7":
       return saptamshaSignIndex(lon);
     case "D9":
-      return Math.floor((norm(lon) * 3) / 10) % 12;
+      return zodiacSection(lon, 108) % 12;
     case "D10":
       return dashamshaSignIndex(lon);
     case "D12":

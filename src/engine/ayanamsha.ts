@@ -1,4 +1,5 @@
 import { AstroTime, e_tilt, MakeTime } from "astronomy-engine";
+import { normalizeLongitude } from "./longitude";
 
 const J2000_JD = 2451545.0; // JD (TT ≈ UT for this precision)
 // Indian Astronomical Ephemeris (1985) Lahiri definition, 1956-03-21 00:00 TT.
@@ -35,5 +36,5 @@ export function lahiriAyanamsha(date: Date): number {
 /** Tropical longitude → sidereal longitude (normalised 0–360). */
 export function toSidereal(tropicalLonDeg: number, date: Date): number {
   const lon = tropicalLonDeg - lahiriAyanamsha(date);
-  return ((lon % 360) + 360) % 360;
+  return normalizeLongitude(lon);
 }
