@@ -6,7 +6,16 @@
  * Sade Sati phase, drivers). Pure functions — the generator feeds it
  * `planetaryPositions` snapshots and calendar day lists.
  */
-import { type PlanetName, type PlanetPosition, planetaryPositions } from "../engine/kundli";
+import { moonSiderealLon } from "../engine/bodies";
+import {
+  nakshatraOf,
+  type PlanetName,
+  type PlanetPosition,
+  planetaryPositions,
+  signOf,
+} from "../engine/kundli";
+import { addDays, istStartOfDay } from "./ist";
+import { moonForDay } from "./moon";
 import {
   CATEGORY_WEIGHTS,
   FAVORABLE_HOUSES,
@@ -15,7 +24,7 @@ import {
   PLANETS,
   type Rating,
   ratingFromScore,
-  SATURN_HOUSE_MODIFIER,
+  SATURN_HOUSE_PHASE,
   signIndex,
   vedhaObstructor,
 } from "./rules";
@@ -23,6 +32,7 @@ import {
 export interface Snapshot {
   date: Date;
   positions: Map<PlanetName, PlanetPosition>;
+  moonWindows?: Array<{ snapshot: Snapshot; weight: number }>;
 }
 
 /** Sidereal snapshot for an instant (IST day ⇒ evaluate at day start, 00:05 IST convention). */
@@ -35,12 +45,41 @@ export function snapshotAt(instant: Date): Snapshot {
   return { date: instant, positions: new Map(positions.map((p) => [p.planet, p])) };
 }
 
+export function snapshotForDay(dateKey: string, moon = moonForDay(dateKey)): Snapshot {
+  const from = istStartOfDay(dateKey).getTime();
+  const to = istStartOfDay(addDays(dateKey, 1)).getTime();
+  const anchor = snapshotAt(new Date(from + 5 * 60_000));
+  const ingressTimes = moon.changes
+    .filter((change) => change.kind === "sign")
+    .map(({ at }) => Date.parse(at));
+  if (!ingressTimes.length) return anchor;
+
+  const boundaries = [from, ...ingressTimes, to];
+  const moonWindows = boundaries.slice(1).map((end, index) => {
+    const start = boundaries[index]!;
+    const lon = moonSiderealLon(new Date(start + (end - start) / 2));
+    const positions = new Map(anchor.positions);
+    positions.set("Moon", {
+      planet: "Moon",
+      lon,
+      ...signOf(lon),
+      ...nakshatraOf(lon),
+      retrograde: false,
+    });
+    return { snapshot: { date: anchor.date, positions }, weight: (end - start) / (to - from) };
+  });
+  const longest = moonWindows.reduce((best, window) =>
+    window.weight > best.weight ? window : best,
+  );
+  return { ...longest.snapshot, moonWindows };
+}
+
 export interface PlanetBenefit {
   b: number; // −1 … +1 (ruleset §3 scale)
   house: number;
   favorable: boolean;
   vedha: boolean;
-  retroDemoted: boolean;
+  retroReview: boolean;
 }
 
 /** §3 — per-planet daily favorability value for one sign. */
@@ -60,26 +99,26 @@ export function planetBenefit(
   if (isFavorable) {
     const obstructor = vedhaObstructor(planet, house, houseMap(snap, sIdx));
     if (obstructor) {
-      b = 0.2; // dampened, not erased (§2.2 UNVERIFIED-3)
+      b = 0;
       vedha = true;
     } else {
       b = 1;
     }
-  } else if ((planet === "Rahu" || planet === "Ketu") && house === 10) {
-    b = 0.5; // weak-positive [VAR]
   } else {
     // §2.1: every planet's non-favorable houses are unfavorable ("rest" in the table).
     b = -1;
   }
 
-  let retroDemoted = false;
-  // §3 retro modifier — classical fast/slow planets only. Rahu/Ketu are always
-  // retrograde (mean nodes) and never carry the "second pass" tone. [ED]
-  if (pos.retrograde && planet !== "Rahu" && planet !== "Ketu" && b > 0) {
-    b *= 0.6;
-    retroDemoted = true;
-  }
-  return { b, house, favorable: isFavorable, vedha, retroDemoted };
+  const retroReview = pos.retrograde && planet !== "Rahu" && planet !== "Ketu";
+  return { b, house, favorable: isFavorable, vedha, retroReview };
+}
+
+export function dayPlanetInfluence(planet: PlanetName, sign: HoroscopeSign, snap: Snapshot) {
+  if (!snap.moonWindows) return [{ ...planetBenefit(planet, sign, snap), weight: 1 }];
+  return snap.moonWindows.map(({ snapshot, weight }) => ({
+    ...planetBenefit(planet, sign, snapshot),
+    weight,
+  }));
 }
 
 /** Planet → house-from-`sign` map for vedha lookups (vedhaObstructor expects houses, not signIndexes). */
@@ -95,7 +134,9 @@ export function houseBucket(planet: PlanetName, sign: HoroscopeSign, snap: Snaps
   if (!pos) return "neutral";
   const house = houseFromSign(pos.signIndex, signIndex(sign));
   if (planet === "Moon" && house === 8) return "chandrashtama";
-  if (FAVORABLE_HOUSES[planet].includes(house)) return "fav";
+  const benefit = planetBenefit(planet, sign, snap);
+  if (benefit.vedha) return "neutral";
+  if (benefit.favorable) return "fav";
   return "unfav"; // §2.1 treats non-favorable as unfavorable (see hasExplicitUnfavorable)
 }
 
@@ -115,7 +156,7 @@ interface TransitContribution {
   value: number;
 }
 
-/** §4 — category score with Sade Sati / boosts applied. */
+/** Average transit contributions over the day's Moon sign intervals. */
 export function categoryScore(
   category: string,
   sign: HoroscopeSign,
@@ -127,38 +168,28 @@ export function categoryScore(
   let retroReview = false;
   let topPositive: CategoryScore["topPositive"] = null;
   let topNegative: CategoryScore["topNegative"] = null;
-  const contributions: TransitContribution[] = [];
+  const placements = new Map<string, TransitContribution>();
 
   for (const [planetRaw, w] of Object.entries(weights) as Array<[PlanetName, number | undefined]>) {
     if (w === undefined) continue;
-    const ben = planetBenefit(planetRaw, sign, snap);
-    if (ben.retroDemoted) retroReview = true;
-    const value = w * ben.b;
-    score += value;
-    contributions.push({ planet: planetRaw, house: ben.house, value });
-    if (!topPositive || ben.b > topPositive.b) {
-      if (ben.b > 0) topPositive = { planet: planetRaw, house: ben.house, b: ben.b };
-    }
-    if (!topNegative || ben.b < topNegative.b) {
-      if (ben.b < 0) topNegative = { planet: planetRaw, house: ben.house, b: ben.b };
+    for (const ben of dayPlanetInfluence(planetRaw, sign, snap)) {
+      if (ben.retroReview) retroReview = true;
+      const value = w * ben.b * ben.weight;
+      score += value;
+      const key = `${planetRaw}/${ben.house}`;
+      const existing = placements.get(key);
+      if (existing) existing.value += value;
+      else placements.set(key, { planet: planetRaw, house: ben.house, value });
     }
   }
-
-  // §4.3 Sade Sati / Dhaiya modifier on Health, Family, Career
-  const saturnBen = planetBenefit("Saturn", sign, snap);
-  const saturnMod = SATURN_HOUSE_MODIFIER[saturnBen.house];
-  const modifiable = category === "health" || category === "family" || category === "career";
-  if (modifiable && saturnMod) {
-    const value = saturnMod.delta * (score > 0 ? 1 : 0.5);
-    score += value;
-    contributions.push({ planet: "Saturn", house: saturnBen.house, value });
-  }
-
-  // §4.4 Jupiter-on-the-rashi boost
-  const jupBen = planetBenefit("Jupiter", sign, snap);
-  if (jupBen.house === 1) {
-    score += 0.1;
-    contributions.push({ planet: "Jupiter", house: 1, value: 0.1 });
+  const contributions = [...placements.values()];
+  for (const { planet, house, value } of contributions) {
+    if (value > 0 && (!topPositive || value > topPositive.b)) {
+      topPositive = { planet, house, b: value };
+    }
+    if (value < 0 && (!topNegative || value < topNegative.b)) {
+      topNegative = { planet, house, b: value };
+    }
   }
 
   return {
@@ -221,9 +252,8 @@ export function aggregateCategory(
 /** Sade Sati phase info for a sign from Saturn's current house (§4.3), or null. */
 export function sadeSatiPhaseFor(sign: HoroscopeSign, snap: Snapshot) {
   const house = houseFromSign(snap.positions.get("Saturn")!.signIndex, signIndex(sign));
-  const mod = SATURN_HOUSE_MODIFIER[house];
-  if (!mod) return null;
-  return { house, ...mod };
+  const phase = SATURN_HOUSE_PHASE[house];
+  return phase ? { house, ...phase } : null;
 }
 
 /** Yearly driver (§7.2): which slow-planet factor dominated the area's year. */
@@ -238,11 +268,14 @@ export function driverFor(category: string, sign: HoroscopeSign, snaps: Snapshot
   for (const snap of snaps) {
     for (const [planet, w] of Object.entries(weights) as Array<[PlanetName, number | undefined]>) {
       if (w === undefined) continue;
-      const ben = planetBenefit(planet, sign, snap);
-      if (planet === "Jupiter") jup += w * ben.b;
-      else if (planet === "Saturn") sat += w * ben.b;
-      else if (planet === "Rahu" || planet === "Ketu") rahu += w * ben.b;
-      else other += w * ben.b;
+      const value = dayPlanetInfluence(planet, sign, snap).reduce(
+        (total, ben) => total + w * ben.b * ben.weight,
+        0,
+      );
+      if (planet === "Jupiter") jup += value;
+      else if (planet === "Saturn") sat += value;
+      else if (planet === "Rahu" || planet === "Ketu") rahu += value;
+      else other += value;
     }
   }
   const n = Math.max(1, snaps.length);
@@ -255,5 +288,6 @@ export function driverFor(category: string, sign: HoroscopeSign, snaps: Snapshot
   const top = parts[0]!;
   // If nothing clearly dominates, the year reads as "steady".
   if (Math.abs(top.v) < 0.05) return "steady";
+  if (top.name === "jupiter-good" && top.v < 0) return "mixed";
   return top.name as Driver;
 }

@@ -1,7 +1,7 @@
 /**
  * Deterministic library-variant selection (library-structure.md §5).
  *
- *   v0 = FNV1a64(dateKey|sign|lang|slot|condition) mod N
+ *   v0 = FNV1a64(dateKey|sign|slot|condition) mod N
  *   dodge repeats within the last 2 published days (daily only)
  *
  * Same inputs → same output (idempotent re-runs). Missing rows fall back to
@@ -48,7 +48,7 @@ export function pickVariant(
   ctx: SelectionContext,
   pool: VariantPool,
 ): { text: string; variantNo: number | null; source: "library" | "fallback" } {
-  const key = `${ctx.dateKey}|${ctx.sign}|${ctx.lang}|${ctx.slot}|${ctx.condition}`;
+  const key = `${ctx.dateKey}|${ctx.sign}|${ctx.slot}|${ctx.condition}`;
   const v0 = Number(fnv1a64(key) % BigInt(Math.max(1, pool.rows.length || pool.fallback.length)));
 
   if (pool.rows.length > 0) {

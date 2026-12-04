@@ -175,7 +175,11 @@ horoscopeRoute.get("/horoscope", async (c) => {
     }
     // Legacy rolling rows exist for period='daily' only (migration 0003 seed),
     // so every tab falls back to that same batch.
-    if (rows.length === 0) rows = await fetchRows("daily", "rolling");
+    if (rows.length === 0) {
+      rows = await fetchRows("daily", "rolling");
+      servedKey = rows.length ? "rolling" : dateKey;
+      stale = rows.length > 0;
+    }
   } catch {
     return c.json({ error: { code: "internal_error", message: "Content lookup failed" } }, 500);
   }

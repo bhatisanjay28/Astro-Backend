@@ -140,6 +140,19 @@ describe("stale-fallback ladder (S23: never a wrong date)", () => {
     expect(body.data.signs).toEqual([]);
   });
 
+  it("labels the legacy rolling fallback undated and stale", async () => {
+    installHoroscopeBackend([{ dateKey: "rolling", period: "daily", signs: ["aries"] }]);
+    const res = await get("period=yearly&lang=en&sign=aries");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { date_key: string; requested_date_key: string; stale: boolean; signs: unknown[] };
+    };
+    expect(body.data.date_key).toBe("rolling");
+    expect(body.data.requested_date_key).toBe(periodDateKey("yearly", new Date()));
+    expect(body.data.stale).toBe(true);
+    expect(body.data.signs).toHaveLength(1);
+  });
+
   it("rest() helper still targets the service-role PostgREST path (smoke)", async () => {
     let capturedUrl = "";
     globalThis.fetch = mock(async (input: unknown) => {

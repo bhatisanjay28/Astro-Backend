@@ -8,7 +8,7 @@
  */
 
 import type { HoroscopePayload, HoroscopePeriod, Lang } from "./compose";
-import { addDays, weekdayOf } from "./ist";
+import { addDays, periodDays, weekdayOf } from "./ist";
 import {
   HOROSCOPE_SIGNS,
   type HoroscopeSign,
@@ -65,12 +65,12 @@ export function payloadTexts(payload: HoroscopePayload): Map<string, string> {
 
 /** Required sections per period — missing/empty fails rule 1. */
 function requiredSections(period: HoroscopePeriod): string[] {
-  if (period === "yearly") return ["overview", "year.areas", "month.table"];
-  const base = ["overview", "areas"];
+  if (period === "yearly") return ["overview", "year.areas", "month.table", "lucky"];
+  const base = ["overview", "areas", "lucky"];
   if (period === "daily" || period === "yesterday" || period === "tomorrow") {
-    return [...base, "thought", "dos", "donts", "lucky"];
+    return [...base, "thought", "dos", "donts"];
   }
-  if (period === "monthly") return [...base, "best_days", "testing_day", "sky", "lucky"];
+  if (period === "monthly") return [...base, "best_days", "testing_day", "sky"];
   return base; // weekly
 }
 
@@ -123,18 +123,18 @@ export function validateBatch(
   // Rule 1 — all 12 signs present per period+lang, sections non-empty
   const seen = new Set<string>();
   for (const row of rows) {
-    seen.add(`${row.period}|${row.sign}|${row.lang}`);
+    seen.add(`${row.period}|${row.dateKey}|${row.sign}|${row.lang}`);
     for (const section of requiredSections(row.period)) {
       if (!sectionPresent(row.payload, section)) {
         add(1, row.sign, row.lang, `missing/empty section ${section}`);
       }
     }
   }
-  for (const period of new Set(rows.map((r) => r.period))) {
+  for (const window of new Set(rows.map((r) => `${r.period}|${r.dateKey}`))) {
     for (const lang of ["en", "hi"] as Lang[]) {
       for (const sign of HOROSCOPE_SIGNS) {
-        if (!seen.has(`${period}|${sign}|${lang}`))
-          add(1, sign, lang, `row absent for ${period}/${lang}`);
+        if (!seen.has(`${window}|${sign}|${lang}`))
+          add(1, sign, lang, `row absent for ${window}/${lang}`);
       }
     }
   }
@@ -214,10 +214,15 @@ export function validateBatch(
         );
       }
     } else if (row.period === "monthly") {
-      if (!/^\d{4}-\d{2}$/.test(row.dateKey))
-        add(6, row.sign, row.lang, `monthly date_key ${row.dateKey} not YYYY-MM`);
+      const validKey = /^\d{4}-(0[1-9]|1[0-2])$/.test(row.dateKey);
+      if (!validKey) add(6, row.sign, row.lang, `monthly date_key ${row.dateKey} not YYYY-MM`);
       const r = row.payload.range;
-      if (!r || r.start !== `${row.dateKey}-01` || r.end.slice(0, 7) !== row.dateKey) {
+      if (
+        !validKey ||
+        !r ||
+        r.start !== `${row.dateKey}-01` ||
+        r.end !== periodDays("monthly", row.dateKey).days.at(-1)
+      ) {
         add(6, row.sign, row.lang, `monthly range does not match ${row.dateKey}`);
       }
     } else if (row.period === "yearly") {

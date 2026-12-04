@@ -23,7 +23,7 @@ import {
   SIGN_LORD,
   WEEKDAY_PLANET,
 } from "./rules";
-import { planetBenefit, type Snapshot } from "./score";
+import { dayPlanetInfluence, type Snapshot } from "./score";
 
 export type LuckyBasis = "planet_of_day" | "weekday" | "sign_lord"; // keys match content_blocks horoscope.lucky_why
 
@@ -36,15 +36,28 @@ export interface LuckyAttribution {
 
 /**
  * The window's lucky planet for one sign. `snap` is the representative
- * snapshot (daily: the day; weekly/monthly: window start; yearly: year start).
+ * snapshot for daily, or the calendar window's snapshots for longer periods.
  */
-export function luckyAttribution(sign: HoroscopeSign, snap: Snapshot): LuckyAttribution {
+export function luckyAttribution(
+  sign: HoroscopeSign,
+  snap: Snapshot,
+  window: Snapshot[] = [snap],
+  planets: PlanetName[] = PLANETS,
+): LuckyAttribution {
   // 1. strongest benefic — strict > keeps earlier planets (PLANETS order) on ties
-  let best: { planet: PlanetName; house: number; b: number } | null = null;
-  for (const planet of PLANETS) {
-    const ben = planetBenefit(planet, sign, snap);
-    if (ben.b > 0 && (!best || ben.b > best.b)) {
-      best = { planet, house: ben.house, b: ben.b };
+  let best: { planet: PlanetName; house: number | null; b: number } | null = null;
+  for (const planet of planets) {
+    const placements = window.flatMap((entry) => dayPlanetInfluence(planet, sign, entry));
+    const b =
+      placements.reduce((total, placement) => total + placement.b * placement.weight, 0) /
+      window.length;
+    if (b > 0 && (!best || b > best.b)) {
+      const house = placements[0]!.house;
+      best = {
+        planet,
+        house: placements.every((placement) => placement.house === house) ? house : null,
+        b,
+      };
     }
   }
   if (best) {
@@ -80,12 +93,17 @@ export interface LuckyBlock {
   number: number;
   direction: { en: string; hi: string } | null;
   deity: { en: string; hi: string };
-  mantra: { hi: string; en: string };
+  mantra: (typeof PLANET_ATTRIBUTES)[PlanetName]["mantra"];
 }
 
 /** Full lucky block payload from an attribution (attributes all from one planet). */
-export function luckyBlockFor(sign: HoroscopeSign, snap: Snapshot): LuckyBlock {
-  const attr = luckyAttribution(sign, snap);
+export function luckyBlockFor(
+  sign: HoroscopeSign,
+  snap: Snapshot,
+  window?: Snapshot[],
+  planets?: PlanetName[],
+): LuckyBlock {
+  const attr = luckyAttribution(sign, snap, window, planets);
   const attrs = PLANET_ATTRIBUTES[attr.planet];
   return {
     planet: attr.planet,

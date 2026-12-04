@@ -2,8 +2,8 @@
  * Horoscope scorer + lucky attribution golden cases (Step 4; ruleset §2–§5).
  *
  * Snapshots are fabricated (all nine planets at chosen sign indexes) so each
- * table entry — favorable houses, vedha pairs, exemptions, retro demotion,
- * Sade Sati modifiers — is pinned in isolation.
+ * favourable houses, Vedha pairs, exemptions, timing and presentation can
+ * be checked in isolation.
  */
 import { describe, expect, test } from "bun:test";
 import type { PlanetName, PlanetPosition } from "../src/engine/kundli";
@@ -13,7 +13,7 @@ import {
   HOROSCOPE_SIGNS,
   PLANETS,
   ratingFromScore,
-  SATURN_HOUSE_MODIFIER,
+  SATURN_HOUSE_PHASE,
   vedhaObstructor,
 } from "../src/horoscope/rules";
 import {
@@ -25,6 +25,7 @@ import {
   planetBenefit,
   type Snapshot,
   snapshotAt,
+  snapshotForDay,
 } from "../src/horoscope/score";
 
 /** Fabricate a full 9-planet snapshot: planet → signIndex (0=Aries…), retro flags. */
@@ -59,11 +60,11 @@ describe("rules tables", () => {
     }
   });
 
-  test("Saturn modifier table covers exactly Sade Sati + Dhaiya + Ashtama houses", () => {
-    expect(Object.keys(SATURN_HOUSE_MODIFIER).sort()).toEqual(["1", "12", "2", "4", "8"]);
+  test("Saturn phase table covers exactly Sade Sati + Dhaiya + Ashtama houses", () => {
+    expect(Object.keys(SATURN_HOUSE_PHASE).sort()).toEqual(["1", "12", "2", "4", "8"]);
   });
 
-  test("vedhaObstructor honours exemptions and node/Moon exclusion", () => {
+  test("Vedha honours the classical exemptions and treats the Moon as an obstructor", () => {
     // positions: planet → HOUSE number for Aries
     const positions = new Map<PlanetName, number>([
       ["Sun", 3],
@@ -77,13 +78,22 @@ describe("rules tables", () => {
     expect(vedhaObstructor("Moon", 1, positions)).toBe("Mars"); // Mercury exempt, Mars is not
     // nodes receive no vedha (VEDHA_PAIRS empty)
     expect(vedhaObstructor("Rahu", 3, positions)).toBeNull();
-    // Moon never obstructs (MOON_AS_OBSTRUCTOR false): Mercury@2 needs house 5, only Moon there
     const moonOnly = new Map<PlanetName, number>([["Moon", 5]]);
     expect(vedhaObstructor("Mercury", 2, moonOnly)).toBeNull();
+    expect(vedhaObstructor("Sun", 11, moonOnly)).toBe("Moon");
     // Mars@3 obstructed by a planet in house 12 — Saturn is there
     expect(vedhaObstructor("Mars", 3, positions)).toBe("Saturn");
     // nobody at the obstructing house → null
     expect(vedhaObstructor("Venus", 6, positions)).toBeNull(); // pair 6←7, house 7 empty
+  });
+
+  test("Sastri's Venus Vedha pairs are 11→3 and 12→6", () => {
+    const positions = new Map<PlanetName, number>([
+      ["Moon", 3],
+      ["Mars", 6],
+    ]);
+    expect(vedhaObstructor("Venus", 11, positions)).toBe("Moon");
+    expect(vedhaObstructor("Venus", 12, positions)).toBe("Mars");
   });
 });
 
@@ -99,14 +109,15 @@ describe("planetBenefit", () => {
     expect(r.vedha).toBe(false);
   });
 
-  test("vedha dampens to 0.2, not zero (§2.2)", () => {
+  test("Vedha makes the blocked placement neutral", () => {
     // Jupiter in Taurus (house 2, favorable); Saturn in Pisces (house 12) obstructs Jupiter@2
     const s = snap({ Jupiter: 1, Saturn: 11 });
 
     const r = planetBenefit("Jupiter", "aries", s);
     expect(r.favorable).toBe(true);
     expect(r.vedha).toBe(true);
-    expect(r.b).toBeCloseTo(0.2, 5);
+    expect(r.b).toBe(0);
+    expect(houseBucket("Jupiter", "aries", s)).toBe("neutral");
   });
 
   test("Sun↔Saturn exemption keeps Sun at b = 1", () => {
@@ -118,27 +129,26 @@ describe("planetBenefit", () => {
     expect(r.b).toBe(1);
   });
 
-  test("retrograde demotes positive planets ×0.6, never the nodes (§3)", () => {
+  test("retrograde is a review cue for planets and leaves the score intact", () => {
     const s = snap({ Mercury: 1, Rahu: 2 }, { Mercury: true, Rahu: true });
     const merc = planetBenefit("Mercury", "aries", s); // Taurus = house 2 (favorable for Mercury)
-    expect(merc.retroDemoted).toBe(true);
-    expect(merc.b).toBeCloseTo(0.6, 5);
+    expect(merc.retroReview).toBe(true);
+    expect(merc.b).toBe(1);
     const rahu = planetBenefit("Rahu", "aries", s); // Gemini = house 3 (favorable for nodes)
     expect(rahu.b).toBe(1);
-    expect(rahu.retroDemoted).toBe(false);
+    expect(rahu.retroReview).toBe(false);
   });
 
   test("retrograde does not deepen an unfavorable placement", () => {
-    const s = snap({ Sun: 0 }, { Sun: true }); // Sun in Aries = house 1 (unfavorable)
-    const r = planetBenefit("Sun", "aries", s);
+    const s = snap({ Mars: 0 }, { Mars: true });
+    const r = planetBenefit("Mars", "aries", s);
     expect(r.b).toBe(-1);
-    expect(r.retroDemoted).toBe(false);
+    expect(r.retroReview).toBe(true);
   });
 
-  test("Rahu/Ketu house 10 → weak positive 0.5", () => {
-    const s = snap({ Rahu: 9, Ketu: 9 }); // Capricorn = house 10
-    expect(planetBenefit("Rahu", "aries", s).b).toBeCloseTo(0.5, 5);
-    expect(planetBenefit("Ketu", "aries", s).b).toBeCloseTo(0.5, 5);
+  test("Rahu and Ketu use the Sun's favourable houses including house 10", () => {
+    expect(planetBenefit("Rahu", "aries", snap({ Rahu: 9, Ketu: 3 })).b).toBe(1);
+    expect(planetBenefit("Ketu", "aries", snap({ Ketu: 9, Rahu: 3 })).b).toBe(1);
   });
 
   test("non-favorable houses are unfavorable (−1) per §2.1", () => {
@@ -148,8 +158,8 @@ describe("planetBenefit", () => {
 });
 
 describe("houseBucket", () => {
-  test("Moon house 8 → chandrashtama; Mercury house 8 → fav", () => {
-    const s = snap({ Moon: 7, Mercury: 7 }); // Scorpio = house 8
+  test("the Moon's eighth house is Chandrashtama and Mercury can be favourable there", () => {
+    const s = snap({ Sun: 7, Moon: 7, Mars: 7, Mercury: 7, Jupiter: 7, Venus: 7, Saturn: 7 });
     expect(houseBucket("Moon", "aries", s)).toBe("chandrashtama");
     expect(houseBucket("Mercury", "aries", s)).toBe("fav");
   });
@@ -159,41 +169,34 @@ describe("categoryScore", () => {
   test("fully favorable health day scores 1.0 → excellent", () => {
     const s = snap({ Moon: 0, Sun: 2, Saturn: 5, Mars: 5, Rahu: 5, Ketu: 10, Jupiter: 3 });
     // Moon h1, Sun h3, Saturn h6, Mars h6, Rahu h6, Ketu h11 — all favorable;
-    // Saturn at h6 (favorable, no Sade Sati modifier), Jupiter h4 (no H1 boost)
     const cs = categoryScore("health", "aries", s);
     expect(cs.score).toBeCloseTo(1.0, 5);
     expect(cs.rating).toBe("excellent");
   });
 
-  test("Sade Sati rising phase (Saturn h12): unfavorable placement + −0.20 modifier ×1", () => {
+  test("Saturn's rising phase adds no extra score penalty", () => {
     const s = snap({ Moon: 0, Sun: 2, Saturn: 11, Mars: 5, Rahu: 5, Ketu: 10, Jupiter: 3 });
-    // Saturn h12 is BOTH an unfavorable placement (−0.2 weight) and a Sade Sati
-    // modifier: 0.8 (others max) − 0.2 (Saturn unfav) − 0.2×1 (score > 0) → 0.4
+    // Saturn h12 contributes −0.2. The Moon's Vedha house is empty.
     const cs = categoryScore("health", "aries", s);
-    expect(cs.score).toBeCloseTo(0.4, 5);
+    expect(cs.score).toBeCloseTo(0.6, 5);
     expect(cs.rating).toBe("excellent");
   });
 
-  test("modifier damping halves on a negative category score (§4.3)", () => {
+  test("an entirely unfavourable day reaches the lower bound", () => {
     const s = snap({ Moon: 7, Sun: 0, Saturn: 11, Mars: 11, Rahu: 0, Ketu: 1, Jupiter: 3 });
     // Moon h8 −0.3, Sun h1 −0.2, Saturn h12 −0.2, Mars h12 −0.15, Rahu h1 −0.1, Ketu h2 −0.05
-    // base −1.0; Saturn mod −0.2 × 0.5 → −1.1 (Jupiter h4 keeps the §4.4 boost out)
+    // The signed weights sum to −1.0.
     const cs = categoryScore("health", "aries", s);
-    expect(cs.score).toBeCloseTo(-1.1, 5);
+    expect(cs.score).toBeCloseTo(-1, 5);
     expect(cs.rating).toBe("challenging");
   });
 
-  test("Jupiter on the rashi adds +0.10 to every category (§4.4)", () => {
+  test("Jupiter in house one uses the ordinary transit score", () => {
     const s = snap({ Mercury: 3, Jupiter: 0, Venus: 1, Moon: 5 });
-    // education: Mercury h4 (fav +0.4), Jupiter h1 (unfav −0.35) + H1 boost +0.1,
-    // Venus h2 (fav +0.15), Moon h6 (fav +0.1) → 0.4 − 0.35 + 0.15 + 0.1 + 0.1 = 0.4
+    // Mercury h4 +0.4, Jupiter h1 −0.35, Venus h2 +0.15, Moon h6 +0.1.
     const cs = categoryScore("education", "aries", s);
-    expect(cs.score).toBeCloseTo(0.4, 5);
-    expect(cs.rating).toBe("excellent");
-    // the boost applies even where Jupiter carries no weight in the category
-    const s2 = snap({ Jupiter: 0, Moon: 7, Sun: 0, Saturn: 11, Mars: 11, Rahu: 0, Ketu: 1 });
-    // health base −1.0, Saturn mod −0.1, boost +0.1 → −1.0 (vs −1.1 without the boost)
-    expect(categoryScore("health", "aries", s2).score).toBeCloseTo(-1.0, 5);
+    expect(cs.score).toBeCloseTo(0.3, 5);
+    expect(cs.rating).toBe("good");
   });
 
   test("retrograde flag surfaces as retroReview for Mercury/Jupiter/Saturn categories", () => {
@@ -233,8 +236,8 @@ describe("aggregation", () => {
     const s1 = snap({ Moon: 0, Sun: 2, Saturn: 5, Mars: 5, Rahu: 5, Ketu: 10, Jupiter: 3 });
     const s2 = snap({ Moon: 7, Sun: 0, Saturn: 11, Mars: 11, Rahu: 0, Ketu: 1, Jupiter: 3 });
     const agg = aggregateCategory("health", "aries", [s1, s2]);
-    expect(agg.score).toBeCloseTo((1.0 + -1.1) / 2, 5);
-    expect(agg.rating).toBe("moderate"); // −0.05 → moderate
+    expect(agg.score).toBeCloseTo(0, 5);
+    expect(agg.rating).toBe("moderate");
   });
 
   test("driverFor picks the dominating slow planet (jupiter-good)", () => {
@@ -272,7 +275,7 @@ describe("lucky attribution (§5)", () => {
     const block = luckyBlockFor("aries", s);
     expect(block.planet).toBe("Ketu");
     expect(block.direction).toBeNull();
-    expect(block.deity.en).toBe("Ganesha");
+    expect(block.deity.en).toBe("Ketu");
     expect(block.number).toBe(7);
   });
 
@@ -310,7 +313,41 @@ describe("real ephemeris smoke", () => {
     for (const sign of HOROSCOPE_SIGNS) {
       const score = dayOverallScore(sign, s);
       expect(Number.isFinite(score)).toBe(true);
-      expect(score).toBeLessThanOrEqual(1.2); // 1.0 raw + Jupiter H1 boost ceiling
+      expect(Math.abs(score)).toBeLessThanOrEqual(1 + Number.EPSILON);
     }
+  });
+
+  test("the two Moon placements contribute in proportion to their time in the civil date", () => {
+    const day = snapshotForDay("2026-01-02");
+    const windows = day.moonWindows!;
+    expect(windows).toHaveLength(2);
+    expect(windows.map(({ snapshot }) => snapshot.positions.get("Moon")!.sign)).toEqual([
+      "Taurus",
+      "Gemini",
+    ]);
+    expect(windows[0]!.weight).toBeCloseTo((9 * 60 + 26) / (24 * 60), 3);
+    const expected = windows.reduce(
+      (sum, { snapshot, weight }) =>
+        sum + weight * categoryScore("health", "aries", snapshot).score,
+      0,
+    );
+    expect(categoryScore("health", "aries", day).score).toBeCloseTo(expected, 8);
+  });
+
+  test("a lunar obstruction applies only to the fraction of the day it lasts", () => {
+    const early = snap({ Sun: 2, Moon: 8 });
+    const late = snap({ Sun: 2, Moon: 9 });
+    const day = {
+      ...late,
+      moonWindows: [
+        { snapshot: early, weight: 0.25 },
+        { snapshot: late, weight: 0.75 },
+      ],
+    };
+    const sun = categoryScore("health", "aries", day).contributions.find(
+      ({ planet }) => planet === "Sun",
+    );
+    expect(sun?.value).toBeCloseTo(0.2 * 0.75, 8);
+    expect(luckyAttribution("aries", day, [day], ["Sun"]).b).toBeCloseTo(0.75, 8);
   });
 });

@@ -15,8 +15,9 @@
 
 import type { PlanetName } from "../engine/kundli";
 import { NAKSHATRAS_HI } from "../engine/names";
-import { istDateKey } from "./ist";
+import { addDays, istDateKey, istStartOfDay, periodDays } from "./ist";
 import { type LuckyBlock, luckyBlockFor } from "./lucky";
+import type { moonForDay } from "./moon";
 import {
   CATEGORY_WEIGHTS,
   HOROSCOPE_SIGNS,
@@ -36,11 +37,12 @@ import {
   categoryScore,
   DAILY_CATEGORIES,
   dayOverallScore,
+  dayPlanetInfluence,
   driverFor,
   houseBucket,
-  planetBenefit,
   type Snapshot,
   sadeSatiPhaseFor,
+  snapshotAt,
 } from "./score";
 
 export type Lang = "en" | "hi";
@@ -100,10 +102,11 @@ export interface HoroscopePayload {
   range?: { start: string; end: string };
   thought?: { text: string; theme: number; source: Source };
   areas?: Record<string, AreaEntry>;
-  dos?: { text: string; house: number; source: Source };
-  donts?: { text: string; house: number; source: Source };
+  dos?: { text: string; house: number; planet?: PlanetName; source: Source };
+  donts?: { text: string; house: number; planet?: PlanetName; source: Source };
   lucky?: LuckyBlock;
   chandrashtama?: boolean;
+  moon?: Omit<ReturnType<typeof moonForDay>, "signIndices">;
   best_days?: Array<{ date: string; planets_en: string[]; planets_hi: string[] }>;
   testing_day?: { date: string; planets_en: string[]; planets_hi: string[] };
   sky?: SkyLine[];
@@ -246,10 +249,8 @@ function composeDaily(
   // thought-of-the-day: theme house = the day's dominant house; tone = overall band
   const peaks = dayPeaks(sign, snap);
   const moonPos = snap.positions.get("Moon");
-  const theme =
-    peaks.top?.house ??
-    peaks.bottom?.house ??
-    (moonPos ? houseFromSign(moonPos.signIndex, signIndex(sign)) : 1);
+  const moonHouse = moonPos ? houseFromSign(moonPos.signIndex, signIndex(sign)) : 1;
+  const theme = peaks.top?.house ?? peaks.bottom?.house ?? moonHouse;
   const thought = ctx.pick(
     "thought",
     `theme=${theme}.tone=${rating}`,
@@ -262,22 +263,20 @@ function composeDaily(
     areas[def.key] = composeArea("daily", def, sign, [snap], ctx);
   }
 
-  const dos = peaks.top
-    ? ctx.pick(
-        "dos",
-        `house=${peaks.top.house}.flavour=constructive`,
-        rating,
-        ctx.recent?.get("dos"),
-      )
-    : null;
-  const donts = peaks.bottom
-    ? ctx.pick(
-        "donts",
-        `house=${peaks.bottom.house}.flavour=deferring`,
-        rating,
-        ctx.recent?.get("donts"),
-      )
-    : null;
+  const doHouse = peaks.top?.house ?? moonHouse;
+  const avoidHouse = peaks.bottom?.house ?? moonHouse;
+  const dos = ctx.pick(
+    "dos",
+    `house=${doHouse}.flavour=${peaks.top ? "constructive" : "reflective"}`,
+    rating,
+    ctx.recent?.get("dos"),
+  );
+  const donts = ctx.pick(
+    "donts",
+    `house=${avoidHouse}.flavour=${peaks.bottom ? "deferring" : "reflective"}`,
+    rating,
+    ctx.recent?.get("donts"),
+  );
 
   return {
     period,
@@ -288,10 +287,18 @@ function composeDaily(
     overview: { text: picked.text, source: picked.source },
     thought: { text: thought.text, theme, source: thought.source },
     areas,
-    ...(dos ? { dos: { text: dos.text, house: peaks.top!.house, source: dos.source } } : {}),
-    ...(donts
-      ? { donts: { text: donts.text, house: peaks.bottom!.house, source: donts.source } }
-      : {}),
+    dos: {
+      text: dos.text,
+      house: doHouse,
+      planet: peaks.top?.planet ?? "Moon",
+      source: dos.source,
+    },
+    donts: {
+      text: donts.text,
+      house: avoidHouse,
+      planet: peaks.bottom?.planet ?? "Moon",
+      source: donts.source,
+    },
     lucky: luckyBlockFor(sign, snap),
     ...(chandrashtamaIn(sign, [snap]) ? { chandrashtama: true } : {}),
   };
@@ -333,7 +340,7 @@ function composeWindow(
     overview: { text: picked.text, source: picked.source },
     range: { start: istDateKey(snaps[0]!.date), end: istDateKey(snaps[snaps.length - 1]!.date) },
     areas,
-    lucky: luckyBlockFor(sign, snaps[0]!),
+    lucky: luckyBlockFor(sign, snaps[0]!, snaps),
     ...(chandrashtamaIn(sign, snaps) ? { chandrashtama: true } : {}),
   };
 }
@@ -346,53 +353,82 @@ function bestTestingDays(
   best: Array<{ date: string; planets_en: string[]; planets_hi: string[] }>;
   testing: { date: string; planets_en: string[]; planets_hi: string[] } | null;
 } {
-  const dayDrivers = (snap: Snapshot): PlanetName[] => {
+  const dayDrivers = (snap: Snapshot, side: "topPositive" | "topNegative"): PlanetName[] => {
     const tops: PlanetName[] = [];
     for (const cat of DAILY_CATEGORIES) {
       const cs = categoryScore(cat, sign, snap);
-      if (cs.topPositive && !tops.includes(cs.topPositive.planet)) tops.push(cs.topPositive.planet);
+      const driver = cs[side]?.planet;
+      if (driver && !tops.includes(driver)) tops.push(driver);
     }
     return tops.slice(0, 3);
   };
 
   const scored = snaps.map((snap) => ({ snap, score: dayOverallScore(sign, snap) }));
-  const desc = [...scored].sort(
-    (a, b) => b.score - a.score || istDateKey(a.snap.date).localeCompare(istDateKey(b.snap.date)),
+  const worst = scored.reduce<(typeof scored)[number] | null>(
+    (lowest, entry) => (!lowest || entry.score < lowest.score ? entry : lowest),
+    null,
   );
-  const best = desc.slice(0, 2).map(({ snap }) => {
-    const tops = dayDrivers(snap);
-    return {
-      date: istDateKey(snap.date),
-      planets_en: planetNames(tops, "en"),
-      planets_hi: planetNames(tops, "hi"),
-    };
-  });
-  // testing day = lowest score; ties resolve to the earliest date
-  let worst = scored[0] ?? null;
-  for (const entry of scored) {
-    if (
-      entry.score < (worst?.score ?? Infinity) ||
-      (entry.score === worst?.score && istDateKey(entry.snap.date) < istDateKey(worst!.snap.date))
-    ) {
-      worst = entry;
-    }
-  }
+  const desc = [...scored].sort(
+    (a, b) => b.score - a.score || a.snap.date.getTime() - b.snap.date.getTime(),
+  );
+  const best = desc
+    .filter((entry) => entry !== worst)
+    .slice(0, 2)
+    .map(({ snap }) => {
+      const tops = dayDrivers(snap, "topPositive");
+      return {
+        date: istDateKey(snap.date),
+        planets_en: planetNames(tops, "en"),
+        planets_hi: planetNames(tops, "hi"),
+      };
+    });
   return {
     best,
     testing: worst
       ? {
           date: istDateKey(worst.snap.date),
-          planets_en: planetNames(dayDrivers(worst.snap), "en"),
-          planets_hi: planetNames(dayDrivers(worst.snap), "hi"),
+          planets_en: planetNames(dayDrivers(worst.snap, "topNegative"), "en"),
+          planets_hi: planetNames(dayDrivers(worst.snap, "topNegative"), "hi"),
         }
       : null,
   };
 }
 
 /** §7.5 — monthly sky block: ingresses, lunations, retro stations. Pure data lines. */
-function monthlySky(snaps: Snapshot[]): SkyLine[] {
+export function monthlySky(dateKey: string): SkyLine[] {
+  const { days } = periodDays("monthly", dateKey);
+  const start = istStartOfDay(days[0]!);
+  const end = istStartOfDay(addDays(days.at(-1)!, 1));
+  const snaps = [
+    snapshotAt(new Date(start.getTime() - 1)),
+    ...days.slice(1).map((day) => snapshotAt(istStartOfDay(day))),
+    snapshotAt(new Date(end.getTime() - 1)),
+  ];
+  const crossingTime = (
+    before: Snapshot,
+    after: Snapshot,
+    hasChanged: (snap: Snapshot) => boolean,
+  ) => {
+    let lo = before.date.getTime();
+    let hi = after.date.getTime();
+    while (hi - lo > 1000) {
+      const midpoint = Math.floor((lo + hi) / 2);
+      if (hasChanged(snapshotAt(new Date(midpoint)))) hi = midpoint;
+      else lo = midpoint;
+    }
+    return new Date(hi);
+  };
   const lines: SkyLine[] = [];
-  const INGRESS_PLANETS: PlanetName[] = ["Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
+  const INGRESS_PLANETS: PlanetName[] = [
+    "Sun",
+    "Mercury",
+    "Venus",
+    "Mars",
+    "Jupiter",
+    "Saturn",
+    "Rahu",
+    "Ketu",
+  ];
   const STATION_PLANETS: PlanetName[] = ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
   const elong = (snap: Snapshot): number | null => {
     const m = snap.positions.get("Moon");
@@ -403,12 +439,14 @@ function monthlySky(snaps: Snapshot[]): SkyLine[] {
   for (let i = 1; i < snaps.length; i++) {
     const prev = snaps[i - 1]!;
     const curr = snaps[i]!;
-    const date = istDateKey(curr.date);
     for (const p of INGRESS_PLANETS) {
       const a = prev.positions.get(p);
       const b = curr.positions.get(p);
       if (a && b && a.signIndex !== b.signIndex) {
         const slug = HOROSCOPE_SIGNS[b.signIndex]!;
+        const date = istDateKey(
+          crossingTime(prev, curr, (snap) => snap.positions.get(p)?.signIndex === b.signIndex),
+        );
         lines.push({
           date,
           kind: "ingress",
@@ -424,6 +462,9 @@ function monthlySky(snaps: Snapshot[]): SkyLine[] {
       const b = curr.positions.get(p);
       if (a && b && a.retrograde !== b.retrograde) {
         const retro = b.retrograde;
+        const date = istDateKey(
+          crossingTime(prev, curr, (snap) => snap.positions.get(p)?.retrograde === retro),
+        );
         lines.push({
           date,
           kind: "station",
@@ -438,25 +479,20 @@ function monthlySky(snaps: Snapshot[]): SkyLine[] {
     const e0 = elong(prev);
     const e1 = elong(curr);
     if (e0 !== null && e1 !== null) {
-      const moon = curr.positions.get("Moon")!;
-      const nakHi = NAKSHATRAS_HI[moon.nakshatraIndex] ?? moon.nakshatra;
-      if (e1 < e0) {
+      const kind = e1 < e0 ? "new_moon" : e0 < 180 && e1 >= 180 ? "full_moon" : null;
+      if (kind) {
+        const at = crossingTime(prev, curr, (snap) =>
+          (elong(snap) ?? 360) < 180 ? kind === "new_moon" : kind === "full_moon",
+        );
+        const moon = snapshotAt(at).positions.get("Moon")!;
+        const nakHi = NAKSHATRAS_HI[moon.nakshatraIndex] ?? moon.nakshatra;
         lines.push({
-          date,
-          kind: "new_moon",
+          date: istDateKey(at),
+          kind,
           planet: "Moon",
           sign: null,
-          en: `New moon · ${moon.nakshatra}`,
-          hi: `अमावस्या · ${nakHi}`,
-        });
-      } else if (e0 < 180 && e1 >= 180) {
-        lines.push({
-          date,
-          kind: "full_moon",
-          planet: "Moon",
-          sign: null,
-          en: `Full moon · ${moon.nakshatra}`,
-          hi: `पूर्णिमा · ${nakHi}`,
+          en: `${kind === "new_moon" ? "New moon" : "Full moon"} · ${moon.nakshatra}`,
+          hi: `${kind === "new_moon" ? "अमावस्या" : "पूर्णिमा"} · ${nakHi}`,
         });
       }
     }
@@ -510,7 +546,9 @@ function slowContribution(planet: PlanetName, sign: HoroscopeSign, snap: Snapsho
   for (const cat of DAILY_CATEGORIES) {
     const w = CATEGORY_WEIGHTS[cat]?.[planet];
     if (!w) continue;
-    v += w * planetBenefit(planet, sign, snap).b;
+    for (const benefit of dayPlanetInfluence(planet, sign, snap)) {
+      v += w * benefit.b * benefit.weight;
+    }
   }
   return v;
 }
@@ -661,7 +699,7 @@ function composeYearly(
     sadesati: { active: phases.length > 0, phases },
     year_areas: yearAreas,
     month_table: monthTable,
-    lucky: luckyBlockFor(sign, snaps[0]!),
+    lucky: luckyBlockFor(sign, snaps[0]!, snaps, ["Jupiter", "Saturn", "Rahu", "Ketu"]),
   };
 }
 
@@ -670,6 +708,8 @@ export interface ComposeArgs {
   sign: HoroscopeSign;
   dateKey: string;
   snaps: Snapshot[];
+  lunarDays?: Array<ReturnType<typeof moonForDay>>;
+  sky?: SkyLine[];
   ctx: ComposeCtx;
 }
 
@@ -679,6 +719,8 @@ export function composeHoroscope({
   sign,
   dateKey,
   snaps,
+  lunarDays,
+  sky,
   ctx,
 }: ComposeArgs): HoroscopePayload {
   if (!snaps.length) throw new Error(`no snapshots for ${sign} ${period} ${dateKey}`);
@@ -686,8 +728,8 @@ export function composeHoroscope({
   const recording: ComposeCtx = {
     lang: ctx.lang,
     recent: ctx.recent,
-    pick: (slot, condition, rating, recentVariants) => {
-      const r = ctx.pick(slot, condition, rating, recentVariants);
+    pick: (slot, condition, rating, recentVariants, salt) => {
+      const r = ctx.pick(slot, condition, rating, recentVariants, salt);
       used.set(slot, r.variantNo);
       return r;
     },
@@ -709,13 +751,22 @@ export function composeHoroscope({
         ...base,
         best_days: bt.best,
         ...(bt.testing ? { testing_day: bt.testing } : {}),
-        sky: monthlySky(snaps),
+        sky: sky ?? monthlySky(dateKey),
       };
       break;
     }
     case "yearly":
       payload = composeYearly(sign, dateKey, snaps, recording);
       break;
+  }
+  if (lunarDays?.length) {
+    payload.chandrashtama = lunarDays.some((day) =>
+      day.signIndices.some((index) => houseFromSign(index, signIndex(sign)) === 8),
+    );
+    if (period === "daily" || period === "yesterday" || period === "tomorrow") {
+      const { sign: moonSign, nakshatra, changes } = lunarDays[0]!;
+      payload.moon = { sign: moonSign, nakshatra, changes };
+    }
   }
   return { ...payload, variants: Object.fromEntries(used) };
 }

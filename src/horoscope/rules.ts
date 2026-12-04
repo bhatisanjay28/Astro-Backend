@@ -1,9 +1,8 @@
 /**
  * Horoscope rule-set tables (Horoscope Upgrade Step 4; ruleset 03-ruleset.md).
  *
- * Pure data + tiny helpers. Every table here is the direct transcription of
- * the approved rule set (research/03-ruleset.md §2–§6, §9) — keep the section
- * references in comments when editing so drift is reviewable.
+ * D17 supersedes the original ruleset's Gochar and Vedha conventions.
+ * Category weights and rating bands are editorial settings.
  *
  * Houses are counted zodiacally from the reader's Moon sign (rashi = house 1):
  *   house(p, s) = ((p.signIndex − s) mod 12) + 1
@@ -72,7 +71,7 @@ export const SIGN_LORD: Record<HoroscopeSign, PlanetName> = {
   pisces: "Jupiter",
 };
 
-/** §2.1 — favorable houses per planet (from Moon sign). */
+/** Phaladeepika, ch. 26.2 (Sastri), favourable houses counted from the birth Moon. */
 export const FAVORABLE_HOUSES: Record<PlanetName, number[]> = {
   Sun: [3, 6, 10, 11],
   Moon: [1, 3, 6, 7, 10, 11],
@@ -81,18 +80,18 @@ export const FAVORABLE_HOUSES: Record<PlanetName, number[]> = {
   Jupiter: [2, 5, 7, 9, 11],
   Venus: [1, 2, 3, 4, 5, 8, 9, 11, 12],
   Saturn: [3, 6, 11],
-  Rahu: [3, 6, 11],
-  Ketu: [3, 6, 11],
+  Rahu: [3, 6, 10, 11],
+  Ketu: [3, 6, 10, 11],
 };
 
-/** §2.2 — vedha pairs: goodHouse ← obstructingHouse. Sun/Saturn and Moon/Mercury never obstruct each other. */
+/** Phaladeepika, ch. 26.3–8 (Sastri), favourable house → obstruction house. */
 export const VEDHA_PAIRS: Record<PlanetName, Record<number, number>> = {
   Sun: { 3: 9, 6: 12, 10: 4, 11: 5 },
   Moon: { 1: 5, 3: 9, 6: 12, 7: 2, 10: 4, 11: 8 },
   Mars: { 3: 12, 6: 9, 11: 5 },
   Mercury: { 2: 5, 4: 3, 6: 9, 8: 1, 10: 8, 11: 12 },
   Jupiter: { 2: 12, 5: 4, 7: 3, 9: 10, 11: 8 },
-  Venus: { 1: 8, 2: 7, 3: 1, 4: 10, 5: 9, 8: 5, 9: 11, 11: 6, 12: 3 },
+  Venus: { 1: 8, 2: 7, 3: 1, 4: 10, 5: 9, 8: 5, 9: 11, 11: 3, 12: 6 },
   Saturn: { 3: 12, 6: 9, 11: 5 },
   Rahu: {},
   Ketu: {},
@@ -103,9 +102,6 @@ const NEVER_OBSTRUCT: Array<[PlanetName, PlanetName]> = [
   ["Sun", "Saturn"],
   ["Moon", "Mercury"],
 ];
-
-/** §2.2 [ED] — the Moon is never treated as a standing obstruction for daily texts. */
-const MOON_AS_OBSTRUCTOR = false;
 
 export const PLANETS: PlanetName[] = [
   "Sun",
@@ -150,134 +146,31 @@ export function ratingFromScore(score: number): Rating {
   return "challenging";
 }
 
-/** §4.3 — Sade Sati / Dhaiya modifiers on Health, Family, Career. */
-export const SATURN_HOUSE_MODIFIER: Record<
+/** Traditional Saturn phases displayed in the yearly reading. */
+export const SATURN_HOUSE_PHASE: Record<
   number,
-  { phase: string; label: string; label_hi: string; delta: number }
+  { phase: string; label: string; label_hi: string }
 > = {
   12: {
     phase: "rising",
     label: "Sade Sati — rising phase",
     label_hi: "साढ़े साती — प्रथम चरण",
-    delta: -0.2,
   },
   1: {
     phase: "peak",
     label: "Sade Sati — peak phase",
     label_hi: "साढ़े साती — चरम चरण",
-    delta: -0.25,
   },
   2: {
     phase: "setting",
     label: "Sade Sati — setting phase",
     label_hi: "साढ़े साती — तृतीय चरण",
-    delta: -0.2,
   },
-  4: { phase: "dhaiya", label: "Dhaiya (Ardhastama)", label_hi: "ढैया", delta: -0.15 },
-  8: { phase: "ashtama", label: "Ashtama phase", label_hi: "अष्टम शनि", delta: -0.15 },
+  4: { phase: "dhaiya", label: "Dhaiya (Ardhastama)", label_hi: "ढैया" },
+  8: { phase: "ashtama", label: "Ashtama phase", label_hi: "अष्टम शनि" },
 };
 
-/** §5 — planetary attribute table (colours/number/direction/deity/mantra). */
-export interface PlanetAttributes {
-  colours: Array<{ en: string; hi: string; swatch: string }>;
-  number: number;
-  direction: { en: string; hi: string } | null;
-  deity: { en: string; hi: string };
-  mantra: { hi: string; en: string };
-}
-
-export const PLANET_ATTRIBUTES: Record<PlanetName, PlanetAttributes> = {
-  Sun: {
-    colours: [
-      { en: "Saffron", hi: "केसरिया", swatch: "#FF9933" },
-      { en: "Gold", hi: "स्वर्ण", swatch: "#E3B505" },
-    ],
-    number: 1,
-    direction: { en: "East", hi: "पूर्व" },
-    deity: { en: "Surya", hi: "सूर्य" },
-    mantra: { hi: "ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः", en: "Om Hraam Hreem Hraum Sah Suryaya Namah" },
-  },
-  Moon: {
-    colours: [
-      { en: "White", hi: "सफ़ेद", swatch: "#F4F4F0" },
-      { en: "Silver", hi: "चाँदी", swatch: "#D8DDE3" },
-    ],
-    number: 2,
-    direction: { en: "North-West", hi: "उत्तर-पश्चिम" },
-    deity: { en: "Parvati", hi: "पार्वती" },
-    mantra: {
-      hi: "ॐ श्रां श्रीं श्रौं सः चन्द्राय नमः",
-      en: "Om Shraam Shreem Shraum Sah Chandraya Namah",
-    },
-  },
-  Mars: {
-    colours: [
-      { en: "Red", hi: "लाल", swatch: "#C0392B" },
-      { en: "Crimson", hi: "गहरा लाल", swatch: "#922B21" },
-    ],
-    number: 9,
-    direction: { en: "South", hi: "दक्षिण" },
-    deity: { en: "Hanuman", hi: "हनुमान" },
-    mantra: { hi: "ॐ क्रां क्रीं क्रौं सः भौमाय नमः", en: "Om Kraam Kreem Kraum Sah Bhaumaya Namah" },
-  },
-  Mercury: {
-    colours: [{ en: "Green", hi: "हरा", swatch: "#2E7D4F" }],
-    number: 5,
-    direction: { en: "North", hi: "उत्तर" },
-    deity: { en: "Vishnu", hi: "विष्णु" },
-    mantra: { hi: "ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः", en: "Om Braam Breem Braum Sah Budhaya Namah" },
-  },
-  Jupiter: {
-    colours: [
-      { en: "Yellow", hi: "पीला", swatch: "#E3B505" },
-      { en: "Gold", hi: "स्वर्ण", swatch: "#D4A017" },
-    ],
-    number: 3,
-    direction: { en: "North-East", hi: "उत्तर-पूर्व" },
-    deity: { en: "Brihaspati (Guru)", hi: "बृहस्पति (गुरु)" },
-    mantra: { hi: "ॐ ग्रां ग्रीं ग्रौं सः गुरवे नमः", en: "Om Graam Greem Graum Sah Gurave Namah" },
-  },
-  Venus: {
-    colours: [
-      { en: "White", hi: "सफ़ेद", swatch: "#F5EFE0" },
-      { en: "Cream", hi: "क्रीम", swatch: "#F0E6D2" },
-    ],
-    number: 6,
-    direction: { en: "South-East", hi: "दक्षिण-पूर्व" },
-    deity: { en: "Lakshmi", hi: "लक्ष्मी" },
-    mantra: { hi: "ॐ द्रां द्रीं द्रौं सः शुक्राय नमः", en: "Om Draam Dreem Draum Sah Shukraya Namah" },
-  },
-  Saturn: {
-    colours: [
-      { en: "Blue", hi: "नीला", swatch: "#34495E" },
-      { en: "Black", hi: "काला", swatch: "#2C3A47" },
-    ],
-    number: 8,
-    direction: { en: "West", hi: "पश्चिम" },
-    deity: { en: "Shani", hi: "शनि" },
-    mantra: {
-      hi: "ॐ प्रां प्रीं प्रौं सः शनैश्चराय नमः",
-      en: "Om Praam Preem Praum Sah Shanaischaraya Namah",
-    },
-  },
-  Rahu: {
-    colours: [{ en: "Smoky", hi: "धुँधला", swatch: "#7F8C8D" }],
-    number: 4,
-    direction: { en: "South-West", hi: "दक्षिण-पश्चिम" },
-    deity: { en: "Durga", hi: "दुर्गा" },
-    mantra: { hi: "ॐ भ्रां भ्रीं भ्रौं सः राहवे नमः", en: "Om Bhraam Breem Bhraum Sah Rahave Namah" },
-  },
-  Ketu: {
-    colours: [
-      { en: "Grey", hi: "स्लेटी", swatch: "#95A5A6" },
-      { en: "Brown", hi: "भूरा", swatch: "#8D6E63" },
-    ],
-    number: 7,
-    direction: null, // §5: Ketu is excluded from direction assignment
-    deity: { en: "Ganesha", hi: "गणेश" },
-    mantra: { hi: "ॐ स्रां स्रीं स्रौं सः केतवे नमः", en: "Om Sraam Sreem Sraum Sah Ketave Namah" },
-  },
-};
+export { PLANET_ATTRIBUTES } from "./traditions";
 
 /** Weekday → its planetary lord (§5 rule 2). 0=Sunday. */
 export const WEEKDAY_PLANET: PlanetName[] = [
@@ -415,7 +308,6 @@ export function vedhaObstructor(
   if (!obstructingHouse) return null;
   for (const other of PLANETS) {
     if (other === planet) continue;
-    if (other === "Moon" && !MOON_AS_OBSTRUCTOR) continue;
     if (other === "Rahu" || other === "Ketu") continue; // nodes neither cause nor receive vedha
     const exemption = NEVER_OBSTRUCT.some(
       ([a, b]) => (a === planet && b === other) || (a === other && b === planet),
