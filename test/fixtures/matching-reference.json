@@ -1,0 +1,664 @@
+[
+  {
+    "id": "nadi-exact-same-star-pada",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-28T12:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [6, 14, 3, 195.90873595571497],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 4, 5, 6, 7, 0],
+    "doshas": [["absent", null], ["absent", null], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 4, 5, 6, 7, 0],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [6, 14, 3, 195.9084505]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 6, 7, 0],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [6, 14, 3, 195.89857638572175]
+      }
+    }
+  },
+  {
+    "id": "nadi-same-star-different-padas",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-28T18:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [6, 14, 4, 198.9594808583962],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 4, 5, 6, 7, 0],
+    "doshas": [["absent", null], ["absent", null], ["cancelled", "same_star_different_padas"]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [false, null, { "lagna": 6, "moon": 5, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 4, 5, 6, 7, 0],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [6, 14, 4, 198.9591877]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 6, 7, 0],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [6, 14, 4, 198.94931937292677]
+      }
+    }
+  },
+  {
+    "id": "nadi-same-sign-different-stars",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-29T00:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [6, 15, 1, 201.99531697145085],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 1, 5, 1, 7, 0],
+    "doshas": [
+      ["cancelled", "same_sign_different_stars"],
+      ["absent", null],
+      ["cancelled", "same_sign_different_stars"]
+    ],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [false, null, { "lagna": 3, "moon": 5, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 1, 5, 1, 7, 0],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [6, 15, 1, 201.9950144]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 1, 5, 0, 7, 0],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [6, 15, 1, 201.98515434982414]
+      }
+    }
+  },
+  {
+    "id": "gana-active",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-29T21:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [7, 15, 4, 212.5209797748878],
+    "vashya": ["manava", "keeta"],
+    "points": [0, 1, 3, 1, 3, 1, 0, 0],
+    "doshas": [["present", null], ["present", null], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 4, "moon": 4, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 0, 1, 3, 1, 0, 0],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [7, 15, 4, 212.5206376]
+      },
+      "sheelaGoklani": {
+        "points": [0, 1, 3, 1, 3, 0, 0, 0],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [7, 15, 4, 212.5108195026114]
+      }
+    }
+  },
+  {
+    "id": "gana-moon-d9-relief",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-31T15:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [7, 17, 2, 233.27658493328408],
+    "vashya": ["manava", "keeta"],
+    "points": [0, 1, 1.5, 2, 3, 1, 0, 8],
+    "doshas": [["cancelled", "moon_d9_lords"], ["present", null], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 7, "moon": 4, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 1.5, 2, 3, 1, 0, 8],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [7, 17, 2, 233.2762342]
+      },
+      "sheelaGoklani": {
+        "points": [0, 1, 1.5, 3, 3, 0, 0, 8],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [7, 17, 2, 233.2664559899788]
+      }
+    }
+  },
+  {
+    "id": "vashya-different-by-role",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-02-02T12:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [8, 19, 1, 255.44014479138116],
+    "vashya": ["manava", "chatushpada"],
+    "points": [0, 0, 1.5, 2, 1, 5, 7, 8],
+    "doshas": [["absent", null], ["absent", null], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 8, "moon": 3, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 2, 1.5, 2, 0.5, 5, 7, 8],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [8, 19, 1, 255.4399106]
+      },
+      "sheelaGoklani": {
+        "points": [0, 1, 1.5, 2, 0.5, 6, 7, 8],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [8, 19, 1, 255.43006839104805]
+      }
+    }
+  },
+  {
+    "id": "vashya-different-by-role-swapped",
+    "boy": "2000-02-02T12:00:00.000Z",
+    "girl": "2000-01-28T12:00:00.000Z",
+    "boyMoon": [8, 19, 1, 255.44014479138116],
+    "girlMoon": [6, 14, 3, 195.90873595571497],
+    "vashya": ["chatushpada", "manava"],
+    "points": [1, 1, 1.5, 2, 1, 6, 7, 8],
+    "doshas": [["absent", null], ["absent", null], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 3, "venus": 3 }, []],
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 1.5, 2, 0.5, 6, 7, 8],
+        "boyMoon": [8, 19, 1, 255.4399106],
+        "girlMoon": [6, 14, 3, 195.9084505]
+      },
+      "sheelaGoklani": {
+        "points": [1, 1, 1.5, 2, 0.5, 5, 7, 8],
+        "boyMoon": [8, 19, 1, 255.43006839104805],
+        "girlMoon": [6, 14, 3, 195.89857638572175]
+      }
+    }
+  },
+  {
+    "id": "bhakoot-friendly-clean",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-02-06T09:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [10, 22, 3, 302.4805901531249],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 1, 5, 1, 0, 8],
+    "doshas": [
+      ["cancelled", "friendly_sign_lords"],
+      ["cancelled", "friendly_sign_lords"],
+      ["absent", null]
+    ],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 10, "moon": 2, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 1, 5, 1, 0, 8],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [10, 22, 3, 302.4806168]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 1, 5, 0, 0, 8],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [10, 22, 3, 302.4705407946036]
+      }
+    }
+  },
+  {
+    "id": "gana-different-by-role",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-11T18:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [10, 24, 1, 322.8713193872784],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 1, 5, 5, 0, 8],
+    "doshas": [["absent", null], ["cancelled", "friendly_sign_lords"], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 6, "moon": 1, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 1, 5, 5, 0, 8],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [10, 24, 1, 322.8710511]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 1, 5, 6, 0, 8],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [10, 24, 1, 322.8611514219606]
+      }
+    }
+  },
+  {
+    "id": "gana-different-by-role-swapped",
+    "boy": "2000-01-11T18:00:00.000Z",
+    "girl": "2000-01-28T12:00:00.000Z",
+    "boyMoon": [10, 24, 1, 322.8713193872784],
+    "girlMoon": [6, 14, 3, 195.90873595571497],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 1, 5, 6, 0, 8],
+    "doshas": [["absent", null], ["cancelled", "friendly_sign_lords"], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 6, "moon": 1, "venus": 4 }, []],
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 1, 5, 6, 0, 8],
+        "boyMoon": [10, 24, 1, 322.8710511],
+        "girlMoon": [6, 14, 3, 195.9084505]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 1, 5, 5, 0, 8],
+        "boyMoon": [10, 24, 1, 322.8611514219606],
+        "girlMoon": [6, 14, 3, 195.89857638572175]
+      }
+    }
+  },
+  {
+    "id": "bhakoot-68-present",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-12T12:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [11, 24, 4, 332.4732096716839],
+    "vashya": ["manava", "jalachara"],
+    "points": [0, 1, 3, 1, 1, 5, 0, 8],
+    "doshas": [["absent", null], ["present", null], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 9, "moon": 12, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 0, 1, 0.5, 5, 0, 8],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [11, 24, 4, 332.4729333]
+      },
+      "sheelaGoklani": {
+        "points": [0, 0.5, 3, 1, 0.5, 6, 0, 8],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [11, 24, 4, 332.46302573905905]
+      }
+    }
+  },
+  {
+    "id": "yoni-intermediate-3",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-12T18:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [11, 25, 1, 335.71008655740127],
+    "vashya": ["manava", "jalachara"],
+    "points": [0, 1, 1.5, 3, 1, 5, 0, 8],
+    "doshas": [["absent", null], ["present", null], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 6, "moon": 12, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 1.5, 3, 0.5, 5, 0, 8],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [11, 25, 1, 335.7098165]
+      },
+      "sheelaGoklani": {
+        "points": [0, 0.5, 1.5, 3, 0.5, 6, 0, 8],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [11, 25, 1, 335.6998973263363]
+      }
+    }
+  },
+  {
+    "id": "bhakoot-68-cancelled",
+    "boy": "2000-01-28T12:00:00.000Z",
+    "girl": "2000-01-16T21:00:00.000Z",
+    "boyMoon": [6, 14, 3, 195.90873595571497],
+    "girlMoon": [1, 2, 2, 32.26842348830917],
+    "vashya": ["manava", "chatushpada"],
+    "points": [0, 0, 1.5, 3, 5, 1, 0, 0],
+    "doshas": [["cancelled", "same_sign_lord"], ["cancelled", "same_sign_lord"], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 5, "moon": 10, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 0.5, 1.5, 3, 5, 1, 0, 0],
+        "boyMoon": [6, 14, 3, 195.9084505],
+        "girlMoon": [1, 2, 2, 32.2681102]
+      },
+      "sheelaGoklani": {
+        "points": [0, 1, 1.5, 3, 5, 0, 0, 0],
+        "boyMoon": [6, 14, 3, 195.89857638572175],
+        "girlMoon": [1, 2, 2, 32.25822273254755]
+      }
+    }
+  },
+  {
+    "id": "nadi-same-star-different-signs",
+    "boy": "2000-01-29T00:00:00.000Z",
+    "girl": "2000-01-29T21:00:00.000Z",
+    "boyMoon": [6, 15, 1, 201.99531697145085],
+    "girlMoon": [7, 15, 4, 212.5209797748878],
+    "vashya": ["manava", "keeta"],
+    "points": [0, 1, 3, 4, 3, 6, 0, 0],
+    "doshas": [["absent", null], ["present", null], ["cancelled", "same_star_different_signs"]],
+    "manglik": [
+      [false, null, { "lagna": 3, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 4, "moon": 4, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 0, 4, 3, 6, 0, 0],
+        "boyMoon": [6, 15, 1, 201.9950144],
+        "girlMoon": [7, 15, 4, 212.5206376]
+      },
+      "sheelaGoklani": {
+        "points": [0, 1, 3, 4, 3, 6, 0, 0],
+        "boyMoon": [6, 15, 1, 201.98515434982414],
+        "girlMoon": [7, 15, 4, 212.5108195026114]
+      }
+    }
+  },
+  {
+    "id": "bhakoot-59-present",
+    "boy": "2000-01-29T00:00:00.000Z",
+    "girl": "2000-02-06T09:00:00.000Z",
+    "boyMoon": [6, 15, 1, 201.99531697145085],
+    "girlMoon": [10, 22, 3, 302.4805901531249],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 1.5, 1, 5, 6, 0, 8],
+    "doshas": [["absent", null], ["present", null], ["absent", null]],
+    "manglik": [
+      [false, null, { "lagna": 3, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 10, "moon": 2, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 1.5, 1, 5, 6, 0, 8],
+        "boyMoon": [6, 15, 1, 201.9950144],
+        "girlMoon": [10, 22, 3, 302.4806168]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 1.5, 2, 5, 6, 0, 8],
+        "boyMoon": [6, 15, 1, 201.98515434982414],
+        "girlMoon": [10, 22, 3, 302.4705407946036]
+      }
+    }
+  },
+  {
+    "id": "very-low-score",
+    "boy": "2000-01-29T00:00:00.000Z",
+    "girl": "2000-01-13T18:00:00.000Z",
+    "boyMoon": [6, 15, 1, 201.99531697145085],
+    "girlMoon": [11, 26, 1, 348.8573339045971],
+    "vashya": ["manava", "jalachara"],
+    "points": [0, 1, 1.5, 1, 1, 0, 0, 0],
+    "doshas": [["cancelled", "moon_d9_lords"], ["present", null], ["present", null]],
+    "manglik": [
+      [false, null, { "lagna": 3, "moon": 5, "venus": 3 }, []],
+      [true, null, { "lagna": 6, "moon": 12, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 1.5, 1, 0.5, 0, 0, 0],
+        "boyMoon": [6, 15, 1, 201.9950144],
+        "girlMoon": [11, 26, 1, 348.8571175]
+      },
+      "sheelaGoklani": {
+        "points": [0, 0.5, 1.5, 1, 0.5, 1, 0, 0],
+        "boyMoon": [6, 15, 1, 201.98515434982414],
+        "girlMoon": [11, 26, 1, 348.84712608109544]
+      }
+    }
+  },
+  {
+    "id": "bhakoot-212-same-lord",
+    "boy": "2000-02-03T21:00:00.000Z",
+    "girl": "2000-02-06T09:00:00.000Z",
+    "boyMoon": [9, 20, 2, 271.86543223544595],
+    "girlMoon": [10, 22, 3, 302.4805901531249],
+    "vashya": ["chatushpada", "manava"],
+    "points": [1, 1, 1.5, 2, 5, 0, 0, 8],
+    "doshas": [["cancelled", "same_sign_lord"], ["cancelled", "same_sign_lord"], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 4, "moon": 2, "venus": 3 }, []],
+      [true, null, { "lagna": 10, "moon": 2, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0.5, 1.5, 2, 5, 0, 0, 8],
+        "boyMoon": [9, 20, 2, 271.8652602],
+        "girlMoon": [10, 22, 3, 302.4806168]
+      },
+      "sheelaGoklani": {
+        "points": [1, 1, 1.5, 2, 5, 0, 0, 8],
+        "boyMoon": [9, 20, 2, 271.8553857697848],
+        "girlMoon": [10, 22, 3, 302.4705407946036]
+      }
+    }
+  },
+  {
+    "id": "bhakoot-68-friendly-but-nadi-present",
+    "boy": "2000-01-12T12:00:00.000Z",
+    "girl": "2000-01-24T21:00:00.000Z",
+    "boyMoon": [11, 24, 4, 332.4732096716839],
+    "girlMoon": [4, 11, 1, 149.32400861024558],
+    "vashya": ["jalachara", "vanachara"],
+    "points": [1, 0, 1.5, 1, 5, 6, 0, 0],
+    "doshas": [["absent", null], ["present", null], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 9, "moon": 12, "venus": 4 }, []],
+      [true, null, { "lagna": 4, "moon": 7, "venus": 3 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 1.5, 1, 5, 6, 0, 0],
+        "boyMoon": [11, 24, 4, 332.4729333],
+        "girlMoon": [4, 11, 1, 149.3237402]
+      },
+      "sheelaGoklani": {
+        "points": [1, 1, 1.5, 1, 5, 6, 0, 0],
+        "boyMoon": [11, 24, 4, 332.46302573905905],
+        "girlMoon": [4, 11, 1, 149.3139281030933]
+      }
+    }
+  },
+  {
+    "id": "maximum-36",
+    "boy": "2000-01-17T15:00:00.000Z",
+    "girl": "2000-01-18T12:00:00.000Z",
+    "boyMoon": [1, 3, 1, 43.20618115010495],
+    "girlMoon": [1, 4, 1, 56.1633363486751],
+    "vashya": ["chatushpada", "chatushpada"],
+    "points": [1, 2, 3, 4, 5, 6, 7, 8],
+    "doshas": [["absent", null], ["absent", null], ["absent", null]],
+    "manglik": [
+      [true, null, { "lagna": 7, "moon": 10, "venus": 4 }, []],
+      [true, null, { "lagna": 8, "moon": 10, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 4, 5, 6, 7, 8],
+        "boyMoon": [1, 3, 1, 43.2057794],
+        "girlMoon": [1, 4, 1, 56.1628614]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 5, 7, 8],
+        "boyMoon": [1, 3, 1, 43.19599930396549],
+        "girlMoon": [1, 4, 1, 56.153182025817046]
+      }
+    }
+  },
+  {
+    "id": "nakshatra-ingress-minute",
+    "boy": "2000-01-01T13:03:00.000Z",
+    "girl": "2000-01-01T13:04:00.000Z",
+    "boyMoon": [6, 14, 4, 199.9965404959379],
+    "girlMoon": [6, 15, 1, 200.00488417913812],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 1, 5, 1, 7, 0],
+    "doshas": [
+      ["cancelled", "same_sign_different_stars"],
+      ["absent", null],
+      ["cancelled", "same_sign_different_stars"]
+    ],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 5, "venus": 4 }, []],
+      [true, null, { "lagna": 8, "moon": 5, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 1, 5, 1, 7, 0],
+        "boyMoon": [6, 14, 4, 199.9963193],
+        "girlMoon": [6, 15, 1, 200.0046629]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 6, 7, 0],
+        "boyMoon": [6, 14, 4, 199.9862049430361],
+        "girlMoon": [6, 14, 4, 199.9945486288591]
+      }
+    }
+  },
+  {
+    "id": "makara-to-kumbha-ingress-minute",
+    "boy": "2000-01-11T04:59:00.000Z",
+    "girl": "2000-01-11T05:00:00.000Z",
+    "boyMoon": [10, 23, 3, 316.0209756788871],
+    "girlMoon": [10, 23, 3, 316.02970066031617],
+    "vashya": ["manava", "manava"],
+    "points": [1, 2, 3, 4, 5, 6, 7, 0],
+    "doshas": [["absent", null], ["absent", null], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 1, "moon": 1, "venus": 4 }, []],
+      [true, null, { "lagna": 1, "moon": 1, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 4, 5, 6, 7, 0],
+        "boyMoon": [10, 23, 3, 316.0207383],
+        "girlMoon": [10, 23, 3, 316.0294633]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 6, 7, 0],
+        "boyMoon": [10, 23, 3, 316.01081823452705],
+        "girlMoon": [10, 23, 3, 316.01954320351183]
+      }
+    }
+  },
+  {
+    "id": "rashi-ingress-minute",
+    "boy": "2000-01-02T09:07:00.000Z",
+    "girl": "2000-01-02T09:08:00.000Z",
+    "boyMoon": [6, 15, 3, 209.99730938456855],
+    "girlMoon": [7, 15, 4, 210.00558285800207],
+    "vashya": ["manava", "keeta"],
+    "points": [0, 1, 3, 4, 3, 6, 0, 0],
+    "doshas": [["absent", null], ["present", null], ["cancelled", "same_star_different_signs"]],
+    "manglik": [
+      [true, null, { "lagna": 10, "moon": 5, "venus": 4 }, []],
+      [true, null, { "lagna": 10, "moon": 4, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 0, 0, 4, 3, 6, 0, 0],
+        "boyMoon": [6, 15, 3, 209.9970096],
+        "girlMoon": [7, 15, 4, 210.005283]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 6, 7, 0],
+        "boyMoon": [6, 15, 3, 209.98698157075307],
+        "girlMoon": [6, 15, 3, 209.99525505443535]
+      }
+    }
+  },
+  {
+    "id": "makara-vashya-split-minute",
+    "boy": "2000-01-08T16:30:00.000Z",
+    "girl": "2000-01-08T16:31:00.000Z",
+    "boyMoon": [9, 21, 2, 284.9965124134284],
+    "girlMoon": [9, 21, 2, 285.0049155751311],
+    "vashya": ["chatushpada", "jalachara"],
+    "points": [1, 0.5, 3, 4, 5, 6, 7, 0],
+    "doshas": [["absent", null], ["absent", null], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 7, "moon": 2, "venus": 4 }, []],
+      [true, null, { "lagna": 7, "moon": 2, "venus": 4 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 4, 5, 6, 7, 0],
+        "boyMoon": [9, 21, 2, 284.9965117],
+        "girlMoon": [9, 21, 2, 285.0049148]
+      },
+      "sheelaGoklani": {
+        "points": [1, 2, 3, 4, 5, 6, 7, 0],
+        "boyMoon": [9, 21, 2, 284.9863681058589],
+        "girlMoon": [9, 21, 2, 284.9947712748856]
+      }
+    }
+  },
+  {
+    "id": "manglik-some-references-relieved",
+    "boy": "1992-01-01T09:00:00.000Z",
+    "girl": "1995-06-03T12:00:00.000Z",
+    "boyMoon": [7, 16, 2, 217.0157005653565],
+    "girlMoon": [3, 7, 4, 104.65650000533333],
+    "vashya": ["keeta", "jalachara"],
+    "points": [1, 1, 3, 2, 4, 6, 0, 0],
+    "doshas": [["absent", null], ["present", null], ["present", null]],
+    "manglik": [
+      [true, null, { "lagna": 8, "moon": 2, "venus": 2 }, ["lagna"]],
+      [true, null, { "lagna": 11, "moon": 2, "venus": 5 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [1, 2, 0, 2, 4, 6, 0, 0],
+        "boyMoon": [7, 16, 2, 217.0158236],
+        "girlMoon": [3, 7, 4, 104.6564882]
+      },
+      "sheelaGoklani": {
+        "points": [1, 1, 3, 3, 4, 6, 0, 0],
+        "boyMoon": [7, 16, 2, 217.01402319832277],
+        "girlMoon": [3, 7, 4, 104.65262785253105]
+      }
+    }
+  },
+  {
+    "id": "manglik-all-references-relieved",
+    "boy": "1992-06-01T06:00:00.000Z",
+    "girl": "1995-06-03T12:00:00.000Z",
+    "boyMoon": [1, 3, 3, 48.3706131166569],
+    "girlMoon": [3, 7, 4, 104.65650000533333],
+    "vashya": ["chatushpada", "jalachara"],
+    "points": [0, 0.5, 1.5, 2, 1, 6, 7, 8],
+    "doshas": [["absent", null], ["absent", null], ["absent", null]],
+    "manglik": [
+      [false, "house_sign", { "lagna": 8, "moon": 11, "venus": 11 }, ["lagna"]],
+      [true, null, { "lagna": 11, "moon": 2, "venus": 5 }, []]
+    ],
+    "references": {
+      "pyjhora": {
+        "points": [0, 1, 1.5, 2, 0.5, 6, 7, 8],
+        "boyMoon": [1, 3, 3, 48.3704928],
+        "girlMoon": [3, 7, 4, 104.6564882]
+      },
+      "sheelaGoklani": {
+        "points": [0, 1, 1.5, 1, 0.5, 5, 7, 8],
+        "boyMoon": [1, 3, 3, 48.36870849595806],
+        "girlMoon": [3, 7, 4, 104.65262785253105]
+      }
+    }
+  }
+]

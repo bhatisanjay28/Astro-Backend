@@ -1,10 +1,7 @@
 /**
  * Epic 1.8 — Ashtakoota matching engine tests.
  *
- * External reference values are NOT asserted (tables are verified:false pending
- * Jyotishi review, P11). Instead: algebraic identities (self-match), koota
- * maxima, wiring consistency between profiles and scores, and manglik
- * invariants across a time grid.
+ * Checks algebraic identities and shared Manglik invariants. Dated reference snapshots are in matching-reference.test.ts.
  */
 import { describe, expect, test } from "bun:test";
 import { type KundliInput, planetaryPositions } from "../src/engine/kundli";
@@ -58,7 +55,7 @@ describe("ashtakoota", () => {
 
   test("self-match identity: total = 28 (same gana = 6; nadi dosha forces 0)", () => {
     const same = ashtakoota(BOY, BOY);
-    // same person: varna 1, vashya 2, tara 3 (count 27 → Ati-mitra both ways),
+    // same person: varna 1, vashya 2, tara 3 (inclusive count 1 → Janma both ways),
     // yoni 4, maitri 5, gana 6 (same gana), bhakoot 7 (1/1), nadi 0.
     expect(same.total).toBe(1 + 2 + 3 + 4 + 5 + 6 + 7 + 0);
     expect(same.acceptable).toBe(true);
@@ -93,7 +90,7 @@ describe("ashtakoota", () => {
     // nadi
     expect(byName.get("nadi")?.points).toBe(boy.nadi === girl.nadi ? 0 : 8);
 
-    // bhakoot consistency: no-dosha → 7; dosha → 0 or 7 when lords are friends
+    // Bhakoot assigns raw points independently of dosha relief.
     const pos = Math.min(
       ((girl.moon_sign_index - boy.moon_sign_index + 12) % 12) + 1,
       ((boy.moon_sign_index - girl.moon_sign_index + 12) % 12) + 1,
@@ -103,8 +100,7 @@ describe("ashtakoota", () => {
     const bh = byName.get("bhakoot");
     const bhPoints = bh?.points ?? -1;
     expect(bh).toBeTruthy();
-    if (!isDosha) expect(bhPoints).toBe(7);
-    else expect([0, 7]).toContain(bhPoints);
+    expect(bhPoints).toBe(isDosha ? 0 : 7);
 
     // tara (both directions recomputed)
     const goodTaras = [1, 2, 4, 6, 8, 9];

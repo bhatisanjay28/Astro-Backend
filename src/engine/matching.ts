@@ -1,47 +1,42 @@
-/**
- * Ashtakoota (36-guna) marriage matching + Manglik dosha (Epic 1.8, PRD §5.5).
- *
- * Pure functions over two birth inputs. The eight kootas use the documented
- * Vyotish scoring variant. The module is flagged `verified: false` pending
- * specialist review because traditional scoring and cancellation rules vary.
- */
 import { ascendantSidereal } from "./ascendant";
-import { type KundliInput, planetaryPositions } from "./kundli";
+import { type KundliInput, navamshaSignIndex, planetaryPositions } from "./kundli";
+import {
+  BHAKOOT_DOSHA,
+  ENEMIES,
+  FRIENDS,
+  GANA_BY_NAKSHATRA,
+  GANA_POINTS,
+  GANAS,
+  type Gana,
+  KOOTA_ORDER,
+  type KootaName,
+  type Lord,
+  MAITRI_POINTS,
+  MANGLIK_HOUSE_SIGN_RELIEF,
+  MANGLIK_HOUSES,
+  NADI_BY_NAKSHATRA,
+  type Nadi,
+  RASHI_LORDS,
+  TARA_GOOD,
+  TARA_NAMES,
+  VARNA_BY_ELEMENT,
+  VARNA_RANK,
+  VASHYA_BY_SIGN,
+  VASHYA_GROUPS,
+  VASHYA_POINTS,
+  type VashyaGroup,
+  YONI_ANIMALS,
+  YONI_ORDER,
+  YONI_POINTS,
+  type YoniAnimal,
+} from "./matching-data";
+import { SIGNS } from "./names";
 
-const SIGNS = [
-  "Aries",
-  "Taurus",
-  "Gemini",
-  "Cancer",
-  "Leo",
-  "Virgo",
-  "Libra",
-  "Scorpio",
-  "Sagittarius",
-  "Capricorn",
-  "Aquarius",
-  "Pisces",
-] as const;
-
-export const KOOTA_ORDER = [
-  "varna",
-  "vashya",
-  "tara",
-  "yoni",
-  "graha_maitri",
-  "gana",
-  "bhakoot",
-  "nadi",
-] as const;
-export type KootaName = (typeof KOOTA_ORDER)[number];
+export type { KootaName, VashyaGroup, YoniAnimal } from "./matching-data";
+export { KOOTA_ORDER, RASHI_LORDS } from "./matching-data";
 
 export const ASHTAKOOTA_MAX = 36;
-/** Classical acceptance threshold for a match (≥ 18 of 36). */
 export const ASHTAKOOTA_THRESHOLD = 18;
-
-// ---------------------------------------------------------------------------
-// Person profile extracted from a kundli
-// ---------------------------------------------------------------------------
 
 export interface MatchProfile {
   moon_sign: string;
@@ -50,352 +45,80 @@ export interface MatchProfile {
   moon_nakshatra_index: number;
   moon_pada: number;
   moon_lon: number;
-  rashi_lord: string;
-  varna: "Brahmin" | "Kshatriya" | "Vaishya" | "Shudra";
+  rashi_lord: Lord;
+  varna: (typeof VARNA_BY_ELEMENT)[number];
   vashya: VashyaGroup;
   yoni: YoniAnimal;
-  gana: "Deva" | "Manushya" | "Rakshasa";
-  nadi: "Adi" | "Madhya" | "Antya";
+  gana: Gana;
+  nadi: Nadi;
 }
 
-// ---------------------------------------------------------------------------
-// Table 1 — Varna (1 point): sign element → varna; boy's varna ≥ girl's → 1.
-// Water = Brahmin, Fire = Kshatriya, Earth = Vaishya, Air = Shudra.
-// ---------------------------------------------------------------------------
+type Grahas = ReturnType<typeof planetaryPositions>;
 
-const VARNA_RANK: Record<MatchProfile["varna"], number> = {
-  Brahmin: 4,
-  Kshatriya: 3,
-  Vaishya: 2,
-  Shudra: 1,
-};
-
-function varnaOf(signIndex: number): MatchProfile["varna"] {
-  // element by sign triad: 0 fire, 1 earth, 2 air, 3 water
-  const element = signIndex % 4;
-  if (element === 3) return "Brahmin"; // Cancer, Scorpio, Pisces
-  if (element === 0) return "Kshatriya"; // Aries, Leo, Sagittarius
-  if (element === 1) return "Vaishya"; // Taurus, Virgo, Capricorn
-  return "Shudra"; // Gemini, Libra, Aquarius
-}
-
-// ---------------------------------------------------------------------------
-// Table 2 — Vashya (2 points). Half-sign table (we hold the exact Moon
-// longitude). Groups: manava (human), chatushpada (quadruped), jalachara
-// (water), vanachara (wild), keeta (insect).
-// Scoring: same group → 2; food (bhakshya) relation → 0; otherwise → 1.
-// Bhakshya pairs (chosen variant, documented): chatushpada eats manava;
-// manava eats jalachara, vanachara, keeta; jalachara eats keeta.
-// ---------------------------------------------------------------------------
-
-export type VashyaGroup = "manava" | "chatushpada" | "jalachara" | "vanachara" | "keeta";
-
-function vashyaOf(signIndex: number, lonInSign: number): VashyaGroup {
-  const firstHalf = lonInSign < 15;
-  switch (signIndex) {
-    case 0: // Aries: 1st half manava, 2nd half chatushpada
-      return firstHalf ? "manava" : "chatushpada";
-    case 1: // Taurus: 1st half chatushpada, 2nd half vanachara
-      return firstHalf ? "chatushpada" : "vanachara";
-    case 2: // Gemini
-    case 5: // Virgo
-    case 6: // Libra
-    case 10: // Aquarius
-      return "manava";
-    case 3: // Cancer
-      return "jalachara";
-    case 4: // Leo: 1st half manava, 2nd half chatushpada
-      return firstHalf ? "manava" : "chatushpada";
-    case 7: // Scorpio: 1st half jalachara, 2nd half keeta
-      return firstHalf ? "jalachara" : "keeta";
-    case 8: // Sagittarius: 1st half manava, 2nd half chatushpada
-      return firstHalf ? "manava" : "chatushpada";
-    case 9: // Capricorn: 1st half chatushpada, 2nd half manava
-      return firstHalf ? "chatushpada" : "manava";
-    case 11: // Pisces
-      return "jalachara";
-    default:
-      return "manava";
-  }
-}
-
-const VASHYA_FOOD: Record<VashyaGroup, VashyaGroup[]> = {
-  chatushpada: ["manava"],
-  manava: ["jalachara", "vanachara", "keeta"],
-  jalachara: ["keeta"],
-  vanachara: [],
-  keeta: [],
-};
-
-// ---------------------------------------------------------------------------
-// Table 3 — Tara (3 points): count inclusive from A's nakshatra to B's;
-// count mod 9 → tara class. Auspicious (1.5 each direction): Janma(1),
-// Sampat(2), Kshema(4), Sadhaka(6), Mitra(8), Ati-mitra(9). Inauspicious (0):
-// Vipat(3), Pratyari(5), Vadha(7).
-// ---------------------------------------------------------------------------
-
-const TARA_NAMES = [
-  "Janma",
-  "Sampat",
-  "Vipat",
-  "Kshema",
-  "Pratyari",
-  "Sadhaka",
-  "Vadha",
-  "Mitra",
-  "Ati-mitra",
-] as const;
-const TARA_GOOD = new Set([1, 2, 4, 6, 8, 9]);
-
-function taraCount(fromIdx: number, toIdx: number): number {
-  return ((toIdx - fromIdx + 27) % 27) + 1;
-}
-
-// ---------------------------------------------------------------------------
-// Table 4 — Yoni (4 points): nakshatra → animal; 13 paired animals + the
-// unpaired mongoose. Scoring (chosen variant, documented): same animal → 4;
-// enemy animal → 0; otherwise → 2.
-// ---------------------------------------------------------------------------
-
-export type YoniAnimal =
-  | "Ashwa"
-  | "Gaja"
-  | "Mesha"
-  | "Sarpa"
-  | "Shwan"
-  | "Marjara"
-  | "Mushaka"
-  | "Gau"
-  | "Mahisha"
-  | "Vyaghra"
-  | "Mriga"
-  | "Vanara"
-  | "Nakula"
-  | "Simha";
-
-const YONI_ANIMALS: YoniAnimal[] = [
-  "Ashwa", // 0 Ashwini
-  "Gaja", // 1 Bharani
-  "Mesha", // 2 Krittika
-  "Sarpa", // 3 Rohini
-  "Sarpa", // 4 Mrigashira
-  "Shwan", // 5 Ardra
-  "Marjara", // 6 Punarvasu
-  "Mesha", // 7 Pushya
-  "Marjara", // 8 Ashlesha
-  "Mushaka", // 9 Magha
-  "Mushaka", // 10 Purva Phalguni
-  "Gau", // 11 Uttara Phalguni
-  "Mahisha", // 12 Hasta
-  "Vyaghra", // 13 Chitra
-  "Mahisha", // 14 Swati
-  "Vyaghra", // 15 Vishakha
-  "Mriga", // 16 Anuradha
-  "Mriga", // 17 Jyeshtha
-  "Shwan", // 18 Mula
-  "Vanara", // 19 Purva Ashadha
-  "Nakula", // 20 Uttara Ashadha (the unpaired yoni)
-  "Vanara", // 21 Shravana
-  "Simha", // 22 Dhanishta
-  "Ashwa", // 23 Shatabhisha
-  "Simha", // 24 Purva Bhadrapada
-  "Gau", // 25 Uttara Bhadrapada
-  "Gaja", // 26 Revati
-];
-
-const YONI_ENEMY: Partial<Record<YoniAnimal, YoniAnimal>> = {
-  Ashwa: "Mahisha",
-  Mahisha: "Ashwa",
-  Gaja: "Simha",
-  Simha: "Gaja",
-  Mesha: "Vanara",
-  Vanara: "Mesha",
-  Shwan: "Mriga",
-  Mriga: "Shwan",
-  Sarpa: "Nakula",
-  Nakula: "Sarpa",
-  Marjara: "Mushaka",
-  Mushaka: "Marjara",
-  Gau: "Vyaghra",
-  Vyaghra: "Gau",
-};
-
-// ---------------------------------------------------------------------------
-// Table 5 — Graha Maitri (5 points): Moon-sign lords + classical planetary
-// friendship. Same lord → 5; friend-friend → 4; friend-neutral → 3;
-// neutral-neutral → 2; friend-enemy → 1; neutral-enemy → 0.5; enemy-enemy → 0.
-// ---------------------------------------------------------------------------
-
-/** Ruling planet per rashi (Aries→Pisces) — shared with the calculator layer. */
-export const RASHI_LORDS = [
-  "Mars",
-  "Venus",
-  "Mercury",
-  "Moon",
-  "Sun",
-  "Mercury",
-  "Venus",
-  "Mars",
-  "Jupiter",
-  "Saturn",
-  "Saturn",
-  "Jupiter",
-] as const;
-
-type Lord = "Sun" | "Moon" | "Mars" | "Mercury" | "Jupiter" | "Venus" | "Saturn";
-
-const FRIENDS: Record<Lord, Lord[]> = {
-  Sun: ["Moon", "Mars", "Jupiter"],
-  Moon: ["Sun", "Mercury"],
-  Mars: ["Sun", "Moon", "Jupiter"],
-  Mercury: ["Sun", "Venus"],
-  Jupiter: ["Sun", "Moon", "Mars"],
-  Venus: ["Mercury", "Saturn"],
-  Saturn: ["Mercury", "Venus"],
-};
-const ENEMIES: Record<Lord, Lord[]> = {
-  Sun: ["Venus", "Saturn"],
-  Moon: [],
-  Mars: ["Mercury"],
-  Mercury: ["Moon"],
-  Jupiter: ["Mercury", "Venus"],
-  Venus: ["Sun", "Moon"],
-  Saturn: ["Sun", "Moon", "Mars"],
-};
-
-function maitriRelation(a: Lord, b: Lord): "same" | "friend" | "neutral" | "enemy" {
-  if (a === b) return "same";
-  if (FRIENDS[a].includes(b)) return "friend";
-  if (ENEMIES[a].includes(b)) return "enemy";
-  return "neutral";
-}
-
-function maitriPoints(lordA: Lord, lordB: Lord): number {
-  if (lordA === lordB) return 5;
-  const relA = maitriRelation(lordA, lordB); // how A regards B
-  const relB = maitriRelation(lordB, lordA); // how B regards A
-  // Classical convention: the worse of the two directions governs the score.
-  if (relA === "friend" && relB === "friend") return 4;
-  if (relA === "enemy" && relB === "enemy") return 0;
-  if (relA === "enemy" || relB === "enemy") {
-    // friend–enemy → 1; neutral–enemy → 0.5
-    return relA === "neutral" || relB === "neutral" ? 0.5 : 1;
-  }
-  if (relA === "friend" || relB === "friend") return 3; // friend–neutral mix
-  return 2; // neutral–neutral
-}
-
-// ---------------------------------------------------------------------------
-// Table 6 — Gana (6 points): nakshatra temperament. Classical cross-scores:
-// same gana → 6; deva–manushya → 5; deva–rakshasa → 1; manushya–rakshasa → 0.
-// ---------------------------------------------------------------------------
-
-const GANA_BY_NAKSHATRA: MatchProfile["gana"][] = [
-  "Deva", // 0 Ashwini
-  "Manushya", // 1 Bharani
-  "Rakshasa", // 2 Krittika
-  "Manushya", // 3 Rohini
-  "Deva", // 4 Mrigashira
-  "Manushya", // 5 Ardra
-  "Deva", // 6 Punarvasu
-  "Deva", // 7 Pushya
-  "Rakshasa", // 8 Ashlesha
-  "Rakshasa", // 9 Magha
-  "Manushya", // 10 Purva Phalguni
-  "Manushya", // 11 Uttara Phalguni
-  "Deva", // 12 Hasta
-  "Rakshasa", // 13 Chitra
-  "Deva", // 14 Swati
-  "Rakshasa", // 15 Vishakha
-  "Deva", // 16 Anuradha
-  "Rakshasa", // 17 Jyeshtha
-  "Rakshasa", // 18 Mula
-  "Manushya", // 19 Purva Ashadha
-  "Manushya", // 20 Uttara Ashadha
-  "Deva", // 21 Shravana
-  "Rakshasa", // 22 Dhanishta
-  "Rakshasa", // 23 Shatabhisha
-  "Manushya", // 24 Purva Bhadrapada
-  "Manushya", // 25 Uttara Bhadrapada
-  "Deva", // 26 Revati
-];
-
-function ganaPoints(a: MatchProfile["gana"], b: MatchProfile["gana"]): number {
-  if (a === b) return 6;
-  const cross = [a, b];
-  if (cross.includes("Rakshasa")) return cross.includes("Deva") ? 1 : 0;
-  return 5; // deva ↔ manushya
-}
-
-// ---------------------------------------------------------------------------
-// Table 7 — Bhakoot (7 points): relative Moon-sign positions. Dosha pairs:
-// 2/12, 5/9, 6/8 → 0; all others → 7. Cancellation (documented): a dosha
-// pair is nullified when the two sign lords are mutual friends.
-// ---------------------------------------------------------------------------
-
-const BHAKOOT_DOSHA = new Set(["2/12", "5/9", "6/8"]);
-
-// ---------------------------------------------------------------------------
-// Table 8 — Nadi (8 points): nakshatra nadi. Same nadi → 0 (Nadi dosha);
-// different → 8. The grouping was cross-checked against PyJHora's North
-// Indian Nadi table (https://github.com/naturalstupid/PyJHora/blob/main/src/jhora/horoscope/match/compatibility.py).
-// ---------------------------------------------------------------------------
-
-const NADI_BY_NAKSHATRA: MatchProfile["nadi"][] = [
-  "Adi", // 0 Ashwini
-  "Madhya", // 1 Bharani
-  "Antya", // 2 Krittika
-  "Antya", // 3 Rohini
-  "Madhya", // 4 Mrigashira
-  "Adi", // 5 Ardra
-  "Adi", // 6 Punarvasu
-  "Madhya", // 7 Pushya
-  "Antya", // 8 Ashlesha
-  "Antya", // 9 Magha
-  "Madhya", // 10 Purva Phalguni
-  "Adi", // 11 Uttara Phalguni
-  "Adi", // 12 Hasta
-  "Madhya", // 13 Chitra
-  "Antya", // 14 Swati
-  "Antya", // 15 Vishakha
-  "Madhya", // 16 Anuradha
-  "Adi", // 17 Jyeshtha
-  "Adi", // 18 Mula
-  "Madhya", // 19 Purva Ashadha
-  "Antya", // 20 Uttara Ashadha
-  "Antya", // 21 Shravana
-  "Madhya", // 22 Dhanishta
-  "Adi", // 23 Shatabhisha
-  "Adi", // 24 Purva Bhadrapada
-  "Madhya", // 25 Uttara Bhadrapada
-  "Antya", // 26 Revati
-];
-
-// ---------------------------------------------------------------------------
-// Profile + koota computation
-// ---------------------------------------------------------------------------
-
-export function matchProfile(input: KundliInput): MatchProfile {
-  const grahas = planetaryPositions(input);
+function profileFromPositions(grahas: Grahas): MatchProfile {
   const moon = grahas.find((p) => p.planet === "Moon");
   if (!moon) throw new Error("Moon position unavailable");
-  const signIdx = moon.signIndex;
-  const lonInSign = ((moon.lon % 30) + 30) % 30;
+  const sign = moon.signIndex;
+  const star = moon.nakshatraIndex;
+  const groups = VASHYA_BY_SIGN[sign]!;
+  const vashya = moon.lon >= sign * 30 + 15 ? (groups[1] ?? groups[0]) : groups[0];
   return {
     moon_sign: moon.sign,
-    moon_sign_index: signIdx,
+    moon_sign_index: sign,
     moon_nakshatra: moon.nakshatra,
-    moon_nakshatra_index: moon.nakshatraIndex,
+    moon_nakshatra_index: star,
     moon_pada: moon.pada,
     moon_lon: moon.lon,
-    rashi_lord: RASHI_LORDS[signIdx] ?? "Mars",
-    varna: varnaOf(signIdx),
-    vashya: vashyaOf(signIdx, lonInSign),
-    yoni: YONI_ANIMALS[moon.nakshatraIndex] ?? "Ashwa",
-    gana: GANA_BY_NAKSHATRA[moon.nakshatraIndex] ?? "Manushya",
-    nadi: NADI_BY_NAKSHATRA[moon.nakshatraIndex] ?? "Adi",
+    rashi_lord: RASHI_LORDS[sign]!,
+    varna: VARNA_BY_ELEMENT[sign % 4]!,
+    vashya,
+    yoni: YONI_ANIMALS[star]!,
+    gana: GANA_BY_NAKSHATRA[star]!,
+    nadi: NADI_BY_NAKSHATRA[star]!,
   };
 }
+
+export function matchProfile(input: KundliInput): MatchProfile {
+  return profileFromPositions(planetaryPositions(input));
+}
+
+type Relation = "friend" | "neutral" | "enemy";
+
+function relation(from: Lord, to: Lord): Relation {
+  if (FRIENDS[from].includes(to)) return "friend";
+  return ENEMIES[from].includes(to) ? "enemy" : "neutral";
+}
+
+function mutualFriends(a: Lord, b: Lord): boolean {
+  return relation(a, b) === "friend" && relation(b, a) === "friend";
+}
+
+function rulerRelief(a: Lord, b: Lord): boolean {
+  return a === b || mutualFriends(a, b);
+}
+
+function taraBetween(from: MatchProfile, to: MatchProfile) {
+  const count = ((to.moon_nakshatra_index - from.moon_nakshatra_index + 27) % 27) + 1;
+  const position = ((count - 1) % 9) + 1;
+  return { name: TARA_NAMES[position - 1]!, count, points: TARA_GOOD.has(position) ? 1.5 : 0 };
+}
+
+type Cancellation =
+  | "same_sign_different_stars"
+  | "same_star_different_signs"
+  | "same_star_different_padas"
+  | "same_sign_lord"
+  | "friendly_sign_lords"
+  | "moon_d9_lords";
+
+const CANCELLATION_TEXT: Record<Cancellation, string> = {
+  same_sign_different_stars: "Same Moon sign with different nakshatras.",
+  same_star_different_signs: "Same nakshatra in different Moon signs.",
+  same_star_different_padas: "Same nakshatra with different padas.",
+  same_sign_lord: "Both Moon signs have the same ruler.",
+  friendly_sign_lords: "The Moon-sign rulers are mutual friends.",
+  moon_d9_lords: "The Moon Navamsha rulers are the same or mutual friends.",
+};
 
 export interface KootaResult {
   koota: KootaName;
@@ -403,6 +126,12 @@ export interface KootaResult {
   max: number;
   detail: string;
   dosha: boolean;
+  boy_attribute: string;
+  girl_attribute: string;
+  dosha_status?: "absent" | "present" | "cancelled";
+  cancellation_code?: Cancellation;
+  sign_distance?: string;
+  ruler_relations?: [Relation, Relation];
 }
 
 export interface AshtakootaResult {
@@ -413,133 +142,176 @@ export interface AshtakootaResult {
   max: number;
   threshold: number;
   acceptable: boolean;
+  score_band: "below_18" | "from_18" | "from_25" | "from_33";
   verified: false;
 }
 
 export function ashtakoota(boyInput: KundliInput, girlInput: KundliInput): AshtakootaResult {
-  const boy = matchProfile(boyInput);
-  const girl = matchProfile(girlInput);
-  const kootas: KootaResult[] = [];
+  return scoreProfiles(matchProfile(boyInput), matchProfile(girlInput));
+}
 
-  // 1 — Varna: boy's varna rank must be ≥ girl's.
-  const varnaOk = VARNA_RANK[boy.varna] >= VARNA_RANK[girl.varna];
-  kootas.push({
-    koota: "varna",
-    points: varnaOk ? 1 : 0,
-    max: 1,
-    dosha: !varnaOk,
-    detail: `Boy ${boy.varna} (${boy.moon_sign}) vs girl ${girl.varna} (${girl.moon_sign}).`,
-  });
+function scoreProfiles(boy: MatchProfile, girl: MatchProfile): AshtakootaResult {
+  const boyTara = taraBetween(boy, girl);
+  const girlTara = taraBetween(girl, boy);
+  const tara = boyTara.points + girlTara.points;
+  const sameLord = boy.rashi_lord === girl.rashi_lord;
+  const friendlyLords = mutualFriends(boy.rashi_lord, girl.rashi_lord);
+  const boyRelation = relation(boy.rashi_lord, girl.rashi_lord);
+  const girlRelation = relation(girl.rashi_lord, boy.rashi_lord);
+  const maitri = sameLord ? 5 : MAITRI_POINTS[boyRelation][girlRelation];
+  const gana = GANA_POINTS[GANAS.indexOf(girl.gana)]![GANAS.indexOf(boy.gana)]!;
+  const nadi = boy.nadi === girl.nadi ? 0 : 8;
+  const offsets = [
+    houseFrom(boy.moon_sign_index, girl.moon_sign_index),
+    houseFrom(girl.moon_sign_index, boy.moon_sign_index),
+  ];
+  const bhakootPair = `${Math.min(...offsets)}/${Math.max(...offsets)}`;
+  const bhakoot = BHAKOOT_DOSHA.has(bhakootPair) ? 0 : 7;
 
-  // 2 — Vashya: same group 2; food relation 0; otherwise 1.
-  const foodEither =
-    VASHYA_FOOD[boy.vashya].includes(girl.vashya) || VASHYA_FOOD[girl.vashya].includes(boy.vashya);
-  const vashyaPoints = boy.vashya === girl.vashya ? 2 : foodEither ? 0 : 1;
-  kootas.push({
-    koota: "vashya",
-    points: vashyaPoints,
-    max: 2,
-    dosha: vashyaPoints === 0,
-    detail: `Boy ${boy.vashya} vs girl ${girl.vashya}${foodEither && boy.vashya !== girl.vashya ? " (food relation)" : ""}.`,
-  });
+  const sameSign = boy.moon_sign_index === girl.moon_sign_index;
+  const sameStar = boy.moon_nakshatra_index === girl.moon_nakshatra_index;
+  const signStarRelief =
+    sameSign && !sameStar
+      ? "same_sign_different_stars"
+      : sameStar && !sameSign
+        ? "same_star_different_signs"
+        : undefined;
+  const nadiRelief =
+    signStarRelief ??
+    (sameStar && boy.moon_pada !== girl.moon_pada ? "same_star_different_padas" : undefined);
+  const bhakootRelief = sameLord
+    ? "same_sign_lord"
+    : friendlyLords && nadi === 8 && tara === 3
+      ? "friendly_sign_lords"
+      : undefined;
+  const boyD9Lord = RASHI_LORDS[navamshaSignIndex(boy.moon_lon)]!;
+  const girlD9Lord = RASHI_LORDS[navamshaSignIndex(girl.moon_lon)]!;
+  const ganaRelief =
+    signStarRelief ??
+    (sameLord
+      ? "same_sign_lord"
+      : friendlyLords
+        ? "friendly_sign_lords"
+        : rulerRelief(boyD9Lord, girlD9Lord)
+          ? "moon_d9_lords"
+          : undefined);
 
-  // 3 — Tara: auspicious tara in each direction scores 1.5.
-  const taraBoyToGirl = taraCount(boy.moon_nakshatra_index, girl.moon_nakshatra_index);
-  const taraGirlToBoy = taraCount(girl.moon_nakshatra_index, boy.moon_nakshatra_index);
-  const taraNumB2G = (((taraBoyToGirl - 1) % 9) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-  const taraNumG2B = (((taraGirlToBoy - 1) % 9) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-  const taraB2GGood = TARA_GOOD.has(taraNumB2G);
-  const taraG2BGood = TARA_GOOD.has(taraNumG2B);
-  kootas.push({
-    koota: "tara",
-    points: (taraB2GGood ? 1.5 : 0) + (taraG2BGood ? 1.5 : 0),
-    max: 3,
-    dosha: !taraB2GGood || !taraG2BGood,
-    detail: `Boy→girl ${TARA_NAMES[taraNumB2G - 1] ?? "Janma"} (${taraBoyToGirl}), girl→boy ${TARA_NAMES[taraNumG2B - 1] ?? "Janma"} (${taraGirlToBoy}).`,
-  });
+  const varna = Number(VARNA_RANK[boy.varna] >= VARNA_RANK[girl.varna]);
+  const vashya =
+    VASHYA_POINTS[VASHYA_GROUPS.indexOf(girl.vashya)]![VASHYA_GROUPS.indexOf(boy.vashya)]!;
+  const yoni = YONI_POINTS[YONI_ORDER.indexOf(girl.yoni)]![YONI_ORDER.indexOf(boy.yoni)]!;
 
-  // 4 — Yoni: same animal 4; enemy 0; otherwise 2.
-  const yoniEnemy = YONI_ENEMY[boy.yoni] === girl.yoni || YONI_ENEMY[girl.yoni] === boy.yoni;
-  const yoniPoints = boy.yoni === girl.yoni ? 4 : yoniEnemy ? 0 : 2;
-  kootas.push({
-    koota: "yoni",
-    points: yoniPoints,
-    max: 4,
-    dosha: yoniPoints === 0,
-    detail: `Boy ${boy.yoni} vs girl ${girl.yoni}${yoniEnemy && boy.yoni !== girl.yoni ? " (enemy yoni)" : ""}.`,
-  });
-
-  // 5 — Graha Maitri: Moon-sign lords' friendship.
-  const maitri = maitriPoints(boy.rashi_lord as Lord, girl.rashi_lord as Lord);
-  kootas.push({
-    koota: "graha_maitri",
-    points: maitri,
-    max: 5,
-    dosha: maitri <= 1,
-    detail: `Sign lords ${boy.rashi_lord} (${boy.moon_sign}) and ${girl.rashi_lord} (${girl.moon_sign}).`,
-  });
-
-  // 6 — Gana: temperament compatibility.
-  const gana = ganaPoints(boy.gana, girl.gana);
-  kootas.push({
-    koota: "gana",
-    points: gana,
-    max: 6,
-    dosha: gana <= 1,
-    detail: `Boy ${boy.gana} (${boy.moon_nakshatra}) vs girl ${girl.gana} (${girl.moon_nakshatra}).`,
-  });
-
-  // 7 — Bhakoot: relative sign positions; dosha pairs 2/12, 5/9, 6/8 → 0,
-  // cancelled when the sign lords are mutual friends.
-  const posB2G = ((girl.moon_sign_index - boy.moon_sign_index + 12) % 12) + 1;
-  const posG2B = ((boy.moon_sign_index - girl.moon_sign_index + 12) % 12) + 1;
-  const pairKey = `${Math.min(posB2G, posG2B)}/${Math.max(posB2G, posG2B)}`;
-  const bhakootDosha = BHAKOOT_DOSHA.has(pairKey);
-  const lordsMutualFriends =
-    boy.rashi_lord === girl.rashi_lord ||
-    (FRIENDS[boy.rashi_lord as Lord].includes(girl.rashi_lord as Lord) &&
-      FRIENDS[girl.rashi_lord as Lord].includes(boy.rashi_lord as Lord));
-  const bhakootPoints = bhakootDosha && !lordsMutualFriends ? 0 : 7;
-  kootas.push({
-    koota: "bhakoot",
-    points: bhakootPoints,
-    max: 7,
-    dosha: bhakootPoints === 0,
-    detail: bhakootDosha
-      ? `Signs ${boy.moon_sign}→${girl.moon_sign} form ${pairKey} bhakoot dosha${bhakootPoints === 7 ? " cancelled (lords are mutual friends)" : ""}.`
-      : `Signs ${boy.moon_sign}→${girl.moon_sign}: no bhakoot dosha.`,
-  });
-
-  // 8 — Nadi: same nadi is the most severe dosha.
-  const nadiPoints = boy.nadi === girl.nadi ? 0 : 8;
-  kootas.push({
-    koota: "nadi",
-    points: nadiPoints,
-    max: 8,
-    dosha: nadiPoints === 0,
-    detail: `Boy ${boy.nadi} (${boy.moon_nakshatra}) vs girl ${girl.nadi} (${girl.moon_nakshatra})${nadiPoints === 0 ? " — Nadi dosha" : ""}.`,
-  });
-
+  const rows: Array<Omit<KootaResult, "koota" | "max">> = [
+    {
+      points: varna,
+      dosha: varna === 0,
+      boy_attribute: boy.varna,
+      girl_attribute: girl.varna,
+      detail: varna
+        ? "The groom's traditional Moon-sign rank meets the bride's."
+        : "The bride's traditional Moon-sign rank is higher.",
+    },
+    {
+      points: vashya,
+      dosha: vashya === 0,
+      boy_attribute: boy.vashya,
+      girl_attribute: girl.vashya,
+      detail: "The bride's and groom's Moon-sign groups are compared in order.",
+    },
+    {
+      points: tara,
+      dosha: tara < 3,
+      boy_attribute: `${boyTara.name} (${boyTara.count})`,
+      girl_attribute: `${girlTara.name} (${girlTara.count})`,
+      detail: "Each favorable inclusive nakshatra count earns 1.5 points in that direction.",
+    },
+    {
+      points: yoni,
+      dosha: yoni === 0,
+      boy_attribute: boy.yoni,
+      girl_attribute: girl.yoni,
+      detail: "The two nakshatra animals are compared in the 14-animal table.",
+    },
+    {
+      points: maitri,
+      dosha: maitri <= 1,
+      boy_attribute: boy.rashi_lord,
+      girl_attribute: girl.rashi_lord,
+      ruler_relations: sameLord ? undefined : [boyRelation, girlRelation],
+      detail: sameLord
+        ? "Both Moon signs have the same ruler."
+        : `The groom's ruler regards the bride's as ${boyRelation}, and the reverse is ${girlRelation}.`,
+    },
+    doshaRow(
+      gana,
+      gana <= 1,
+      boy.gana,
+      girl.gana,
+      "The nakshatra groups are compared in bride–groom order.",
+      ganaRelief,
+    ),
+    {
+      ...doshaRow(
+        bhakoot,
+        bhakoot === 0,
+        boy.moon_sign,
+        girl.moon_sign,
+        `The inclusive Moon-sign relationship is ${bhakootPair}.`,
+        bhakootRelief,
+        bhakootRelief === "friendly_sign_lords"
+          ? "Both Tara directions earn points and Nadis differ."
+          : undefined,
+      ),
+      sign_distance: bhakootPair,
+    },
+    doshaRow(
+      nadi,
+      nadi === 0,
+      boy.nadi,
+      girl.nadi,
+      nadi === 0 ? "Both nakshatras have the same Nadi." : "The nakshatras have different Nadis.",
+      nadiRelief,
+    ),
+  ];
+  const kootas = KOOTA_ORDER.map((koota, index) => ({ ...rows[index]!, koota, max: index + 1 }));
   const total = kootas.reduce((sum, k) => sum + k.points, 0);
   return {
     boy,
     girl,
     kootas,
-    total: Math.round(total * 10) / 10,
+    total,
     max: ASHTAKOOTA_MAX,
     threshold: ASHTAKOOTA_THRESHOLD,
     acceptable: total >= ASHTAKOOTA_THRESHOLD,
+    score_band:
+      total < 18 ? "below_18" : total < 25 ? "from_18" : total < 33 ? "from_25" : "from_33",
     verified: false,
   };
 }
 
-// ---------------------------------------------------------------------------
-// Manglik (Mars dosha): Mars in houses 1, 2, 4, 7, 8, 12 counted from Lagna,
-// Moon AND Venus (classical). Cancellations (documented variant): Mars in own
-// sign (Aries, Scorpio) or exalted (Capricorn) nullifies the dosha.
-// ---------------------------------------------------------------------------
-
-const MANGLIK_HOUSES = new Set([1, 2, 4, 7, 8, 12]);
+function doshaRow(
+  points: number,
+  pattern: boolean,
+  boy: string,
+  girl: string,
+  explanation: string,
+  candidate?: Cancellation,
+  qualifier?: string,
+): Omit<KootaResult, "koota" | "max"> {
+  const cancellation = pattern ? candidate : undefined;
+  const detail = cancellation
+    ? [explanation, CANCELLATION_TEXT[cancellation], qualifier].filter(Boolean).join(" ")
+    : explanation;
+  return {
+    points,
+    dosha: pattern && !cancellation,
+    boy_attribute: boy,
+    girl_attribute: girl,
+    detail,
+    dosha_status: cancellation ? "cancelled" : pattern ? "present" : "absent",
+    cancellation_code: cancellation,
+  };
+}
 
 export interface ManglikResult {
   is_manglik: boolean;
@@ -559,7 +331,13 @@ function houseFrom(refSignIndex: number, targetSignIndex: number): number {
 }
 
 export function manglik(input: KundliInput): ManglikResult {
-  const grahas = planetaryPositions(input);
+  return manglikFromPositions(input, planetaryPositions(input));
+}
+
+function manglikFromPositions(
+  input: KundliInput,
+  grahas: ReturnType<typeof planetaryPositions>,
+): ManglikResult {
   const mars = grahas.find((p) => p.planet === "Mars");
   const venus = grahas.find((p) => p.planet === "Venus");
   if (!mars || !venus) throw new Error("Mars/Venus position unavailable");
@@ -603,7 +381,47 @@ export function manglik(input: KundliInput): ManglikResult {
   };
 }
 
-// Lagna sign index without importing the full lagna() shape here.
+const HOUSE_REFERENCES = ["lagna", "moon", "venus"] as const;
+
+function matchingManglik(input: KundliInput, grahas: Grahas) {
+  const result = manglikFromPositions(input, grahas);
+  const mars = grahas.find((p) => p.planet === "Mars")!;
+  const placements = HOUSE_REFERENCES.filter((ref) => MANGLIK_HOUSES.has(result.mars_houses[ref]));
+  const houseRelief = placements.filter((ref) =>
+    MANGLIK_HOUSE_SIGN_RELIEF[result.mars_houses[ref]]?.includes(mars.signIndex),
+  );
+  const allRelieved = houseRelief.length > 0 && houseRelief.length === placements.length;
+  const cancellationCode = result.cancelled
+    ? mars.signIndex === 9
+      ? "exalted"
+      : "own_sign"
+    : allRelieved
+      ? "house_sign"
+      : null;
+  return {
+    ...result,
+    is_manglik: result.is_manglik && !allRelieved,
+    cancelled: result.cancelled || allRelieved,
+    cancellation_reason:
+      result.cancellation_reason ??
+      (allRelieved ? "Each flagged Mars house has a sign exception." : null),
+    cancellation_code: cancellationCode,
+    mars_sign: mars.sign,
+    house_sign_relief: houseRelief,
+  };
+}
+
+export function matchCharts(boy: KundliInput, girl: KundliInput) {
+  const boyGrahas = planetaryPositions(boy);
+  const girlGrahas = planetaryPositions(girl);
+  return {
+    ashtakoota: scoreProfiles(profileFromPositions(boyGrahas), profileFromPositions(girlGrahas)),
+    boyManglik: matchingManglik(boy, boyGrahas),
+    girlManglik: matchingManglik(girl, girlGrahas),
+  };
+}
+
+// Retain the Kundli Manglik calculation's existing ascendant classification.
 function lagnaFor(input: KundliInput): number {
   const lon = ascendantSidereal(input.datetime, input.latitude, input.longitude);
   return Math.floor((((lon % 360) + 360) % 360) / 30);

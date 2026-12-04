@@ -9,9 +9,11 @@
  * Jyotishi review (P11).
  */
 import { Hono } from "hono";
-import { ashtakoota, ENGINE_VERSION, engineConfigProblems, manglik } from "../../engine";
+import { ENGINE_VERSION, engineConfigProblems } from "../../engine";
+import { matchCharts } from "../../engine/matching";
 import type { AppEnv } from "../../env";
 import { type BirthValidation, validateBirth } from "../../lib/birth";
+import { localizeCalcValues } from "../../lib/localize";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -104,9 +106,11 @@ matchRoute.post("/kundli/match", async (c) => {
       longitude: girlBirth.spec.lng,
     };
 
-    const ashtakootaResult = ashtakoota(boyInput, girlInput);
-    const manglikBoy = manglik(boyInput);
-    const manglikGirl = manglik(girlInput);
+    const {
+      ashtakoota: ashtakootaResult,
+      boyManglik: manglikBoy,
+      girlManglik: manglikGirl,
+    } = matchCharts(boyInput, girlInput);
 
     // is_manglik is the result after applying the individual cancellation rule.
     const activeManglikCount = Number(manglikBoy.is_manglik) + Number(manglikGirl.is_manglik);
@@ -121,20 +125,19 @@ matchRoute.post("/kundli/match", async (c) => {
     }
 
     return c.json({
-      data: {
-        ashtakoota: {
-          boy: ashtakootaResult.boy,
-          girl: ashtakootaResult.girl,
-          kootas: ashtakootaResult.kootas,
-          total: ashtakootaResult.total,
-          max: ashtakootaResult.max,
-          threshold: ashtakootaResult.threshold,
-          acceptable: ashtakootaResult.acceptable,
-          verified: ashtakootaResult.verified,
+      data: localizeCalcValues(
+        {
+          ashtakoota: ashtakootaResult,
+          manglik: {
+            boy: manglikBoy,
+            girl: manglikGirl,
+            note: manglik_note,
+            active_count: activeManglikCount,
+          },
+          engine_version: ENGINE_VERSION,
         },
-        manglik: { boy: manglikBoy, girl: manglikGirl, note: manglik_note },
-        engine_version: ENGINE_VERSION,
-      },
+        c.req.query("lang"),
+      ),
       meta: {
         consent_note:
           "Birth details are used to calculate this request and are not stored by the application.",
