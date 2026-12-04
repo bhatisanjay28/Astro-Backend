@@ -22,6 +22,10 @@
       "simple": { "limit": 60, "period": 60 }
     }
   ],
+  // Unrestricted send_email: delivers to any recipient once the sending
+  // domain is onboarded; until then to verified destination addresses only
+  // (vyotish@gmail.com — enough for the watchdog ALERT_EMAIL_TO alerts).
+  "send_email": [{ "name": "SEND_EMAIL" }],
   "triggers": {
     // 05:45 IST: panchang cache warm. 06:20 IST: horoscope freshness monitor.
     // The horoscope publisher runs in GitHub Actions to avoid Worker CPU limits.

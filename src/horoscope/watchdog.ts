@@ -96,7 +96,7 @@ export interface WatchdogEnv {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   FRONTEND_DEPLOY_HOOK_URL?: string;
-  /** optional alert email — inert until the SEND_EMAIL binding is declared */
+  /** optional alert email — needs the SEND_EMAIL binding + this secret set */
   ALERT_EMAIL_TO?: string;
   SEND_EMAIL?: { send: (message: Record<string, string>) => Promise<void> };
 }

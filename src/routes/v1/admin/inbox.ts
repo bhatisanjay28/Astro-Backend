@@ -1511,8 +1511,7 @@ adminInboxRoute.patch("/admin/messages/:id", async (c) => {
 /* --------------------------- reply + notifications ------------------------ */
 
 /** Email the client from inside the request (AC 14). Honest 503 while the
- * SEND_EMAIL binding is absent (Cloudflare Email Routing enable is an open
- * owner item, S23). */
+ * SEND_EMAIL binding is absent (declared in wrangler.jsonc since 2026-12-04). */
 adminInboxRoute.post("/admin/requests/:id/reply", async (c) => {
   const creds = supabaseCreds(c);
   if (!creds) return credsMissing(c);
@@ -1524,8 +1523,7 @@ adminInboxRoute.post("/admin/requests/:id/reply", async (c) => {
       {
         error: {
           code: "email_unconfigured",
-          message:
-            "Email sending is not configured yet (Cloudflare Email Routing is not enabled). The reply was NOT sent.",
+          message: "Email sending is not configured on this deployment. The reply was NOT sent.",
         },
       },
       503,

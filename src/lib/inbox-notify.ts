@@ -6,7 +6,7 @@
  *  - in-app notifications ALWAYS record (admin_notifications rows);
  *  - email only when site_settings.inbox.email_notify is true AND the
  *    SEND_EMAIL binding exists — silently skipped otherwise (watchdog
- *    pattern; Email Routing enable remains an open owner item, S23);
+ *    pattern; binding declared in wrangler.jsonc since 2026-12-04);
  *  - never notify the actor about their own action;
  *  - every writer here is best-effort: a failed notification must never
  *    fail the operation that triggered it.
