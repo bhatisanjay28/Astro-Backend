@@ -22,7 +22,16 @@ interface StatsShape {
   learn: { published: number; draft: number; trashed: number };
   astrologers: { active: number; inactive: number; unconsented: number };
   pujas: { active: number };
-  inbox: { new: number; older_24h: number; scheduled_today: number; closed_7d: number };
+  /** S29 revamp: the 5-status workflow; counts now span all THREE request
+   * kinds (messages included). in_progress is additive — older dashboards
+   * that ignore it keep working. */
+  inbox: {
+    new: number;
+    in_progress: number;
+    older_24h: number;
+    scheduled_today: number;
+    closed_7d: number;
+  };
   subscribers: { confirmed: number; unsubscribed: number; active: number };
   media: { count: number };
 }
@@ -30,7 +39,6 @@ interface StatsShape {
 async function gather(
   creds: SupabaseCreds,
   dayWindow: string,
-  today: string,
   dayAgo: string,
   weekAgo: string,
 ): Promise<StatsShape> {
@@ -53,12 +61,18 @@ async function gather(
     pujasActive,
     inboxNewC,
     inboxNewP,
+    inboxNewM,
+    inboxProgressC,
+    inboxProgressP,
+    inboxProgressM,
     inboxOlderC,
     inboxOlderP,
+    inboxOlderM,
     inboxTodayC,
     inboxTodayP,
     inboxClosed7dC,
     inboxClosed7dP,
+    inboxClosed7dM,
     subsConfirmed,
     subsUnsub,
     subsActive,
@@ -79,29 +93,40 @@ async function gather(
       "astrologers?select=id&listing_consent_confirmed_at=is.null&is_active=eq.true&deleted_at=is.null",
     ),
     one("pujas?select=id&is_active=eq.true&deleted_at=is.null"),
-    // inbox.new = unarchived, non-test, status=new across both request kinds
+    // inbox.new = unarchived, non-test, status=new across all THREE kinds
     one("consultation_requests?select=id&status=eq.new&is_test=eq.false&archived_at=is.null"),
     one("puja_requests?select=id&status=eq.new&is_test=eq.false&archived_at=is.null"),
-    // older than 24h and still awaiting first action (new/contacted) — the
+    one("contact_messages?select=id&status=eq.new&is_test=eq.false&archived_at=is.null"),
+    // in_progress = actively worked (in_progress + waiting_on_client)
+    one(
+      "consultation_requests?select=id&status=in.(in_progress,waiting_on_client)&is_test=eq.false&archived_at=is.null",
+    ),
+    one(
+      "puja_requests?select=id&status=in.(in_progress,waiting_on_client)&is_test=eq.false&archived_at=is.null",
+    ),
+    one(
+      "contact_messages?select=id&status=in.(in_progress,waiting_on_client)&is_test=eq.false&archived_at=is.null",
+    ),
+    // older than 24h and STILL status=new — awaiting first action; the
     // site's 24–48h response promise (owner-confirmed wording)
     one(
-      `consultation_requests?select=id&status=in.(new,contacted)&is_test=eq.false&archived_at=is.null&created_at=lt.${dayAgo}`,
+      `consultation_requests?select=id&status=eq.new&is_test=eq.false&archived_at=is.null&created_at=lt.${dayAgo}`,
     ),
     one(
-      `puja_requests?select=id&status=in.(new,contacted)&is_test=eq.false&archived_at=is.null&created_at=lt.${dayAgo}`,
-    ),
-    // scheduled today: scheduled_for within today OR the table's own date
-    // column = today (consultation preferred_date, puja `date` — story
-    // review #6; `preferred_date` does not exist on puja_requests)
-    one(
-      `consultation_requests?select=id&status=eq.scheduled&or=(${dayWindow},preferred_date.eq.${today})&archived_at=is.null`,
+      `puja_requests?select=id&status=eq.new&is_test=eq.false&archived_at=is.null&created_at=lt.${dayAgo}`,
     ),
     one(
-      `puja_requests?select=id&status=eq.scheduled&or=(${dayWindow},date.eq.${today})&archived_at=is.null`,
+      `contact_messages?select=id&status=eq.new&is_test=eq.false&archived_at=is.null&created_at=lt.${dayAgo}`,
     ),
+    // scheduled today: scheduled_for falls within today (the S29 workflow
+    // schedules via scheduled_for regardless of status; messages carry no
+    // scheduling column, so the two booking kinds only)
+    one(`consultation_requests?select=id&or=(${dayWindow})&is_test=eq.false&archived_at=is.null`),
+    one(`puja_requests?select=id&or=(${dayWindow})&is_test=eq.false&archived_at=is.null`),
     // closed in the last 7 days, per the closed_at stamp (0015)
     one(`consultation_requests?select=id&status=eq.closed&closed_at=gte.${weekAgo}`),
     one(`puja_requests?select=id&status=eq.closed&closed_at=gte.${weekAgo}`),
+    one(`contact_messages?select=id&status=eq.closed&closed_at=gte.${weekAgo}`),
     one("newsletter_subscribers?select=email&confirmed_at=not.is.null&unsubscribed_at=is.null"),
     one("newsletter_subscribers?select=email&unsubscribed_at=not.is.null"),
     // active = still reachable (not unsubscribed), confirmed or not
@@ -115,10 +140,11 @@ async function gather(
     astrologers: { active: astroActive, inactive: astroInactive, unconsented: astroUnconsented },
     pujas: { active: pujasActive },
     inbox: {
-      new: inboxNewC + inboxNewP,
-      older_24h: inboxOlderC + inboxOlderP,
+      new: inboxNewC + inboxNewP + inboxNewM,
+      in_progress: inboxProgressC + inboxProgressP + inboxProgressM,
+      older_24h: inboxOlderC + inboxOlderP + inboxOlderM,
       scheduled_today: inboxTodayC + inboxTodayP,
-      closed_7d: inboxClosed7dC + inboxClosed7dP,
+      closed_7d: inboxClosed7dC + inboxClosed7dP + inboxClosed7dM,
     },
     subscribers: { confirmed: subsConfirmed, unsubscribed: subsUnsub, active: subsActive },
     media: { count: mediaCount },
@@ -141,12 +167,11 @@ adminStatsRoute.get("/admin/stats", requireCapability("stats.read"), async (c) =
   t0.setHours(0, 0, 0, 0);
   const t1 = new Date(now);
   t1.setHours(23, 59, 59, 999);
-  const today = t0.toISOString().slice(0, 10);
   const dayWindow = `and(scheduled_for.gte.${t0.toISOString()},scheduled_for.lte.${t1.toISOString()})`;
 
   let data: StatsShape;
   try {
-    data = await gather(creds, dayWindow, today, dayAgo, weekAgo);
+    data = await gather(creds, dayWindow, dayAgo, weekAgo);
   } catch {
     return c.json({ error: { code: "internal_error", message: "Could not compute stats." } }, 500);
   }

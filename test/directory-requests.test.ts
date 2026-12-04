@@ -244,8 +244,14 @@ describe("booking phone validation", () => {
 
     it(`normalizes a valid US phone on ${kind}`, async () => {
       mockSupabase((path, init) => {
-        lastInsert = { path, body: JSON.parse(init?.body ?? "{}") };
-        return [{ id: "req-uuid" }];
+        // S29: after a saved insert the inbox hook fires staff-directory /
+        // settings / notification calls — only the request-table insert is
+        // the interesting capture (its body carries the phone)
+        if (path.startsWith("consultation_requests") || path.startsWith("puja_requests")) {
+          lastInsert = { path, body: JSON.parse(init?.body ?? "{}") };
+          return [{ id: "req-uuid" }];
+        }
+        return [];
       });
       const res = await app.request(
         `/api/v1/requests/${kind}`,

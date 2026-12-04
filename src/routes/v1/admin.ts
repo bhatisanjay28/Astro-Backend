@@ -117,6 +117,24 @@ adminRoute.use("/admin/requests", requireCapabilityFor({ GET: "inbox.read", ...W
 adminRoute.use("/admin/requests/*", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
 adminRoute.use("/admin/messages", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
 adminRoute.use("/admin/messages/*", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
+// S29 inbox revamp — unified list/counters/bulk/activity + notes edit/delete
+// + the notification feed (viewer may read and mark own notifications read;
+// every mutating verb still requires inbox.write).
+adminRoute.use("/admin/inbox", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
+adminRoute.use("/admin/inbox/*", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
+adminRoute.use("/admin/notes", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
+adminRoute.use("/admin/notes/*", requireCapabilityFor({ GET: "inbox.read", ...WRITE_INBOX }));
+adminRoute.use(
+  "/admin/notifications",
+  requireCapabilityFor({ GET: "inbox.read", POST: "inbox.read" }),
+);
+adminRoute.use(
+  "/admin/notifications/*",
+  requireCapabilityFor({ GET: "inbox.read", POST: "inbox.read" }),
+);
+// Attachment signed URLs carry client documents — the same gate as raw PII
+// on the detail read (masked roles see masked lists only).
+adminRoute.use("/admin/attachments/*", requireCapability("inbox.read_pii"));
 adminRoute.use("/admin/subscribers", requireCapabilityFor({ ...SUBSCRIBER_MAP }));
 adminRoute.use("/admin/subscribers/*", requireCapabilityFor({ ...SUBSCRIBER_MAP }));
 adminRoute.use("/admin/catalog", requireCapabilityFor({ ...CATALOG_MAP }));

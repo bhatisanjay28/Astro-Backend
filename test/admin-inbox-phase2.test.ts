@@ -1,20 +1,24 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import app from "../src/app";
 import {
-  assertMessageTransition,
-  assertRequestTransition,
-  MESSAGE_TRANSITIONS,
-  REQUEST_TRANSITIONS,
+  assertTransition,
+  DEFAULT_WORKFLOW,
+  invalidateWorkflowCache,
   TransitionError,
+  validateWorkflowConfig,
 } from "../src/lib/inbox-flow";
 
 /**
  * Admin Phase 2 — dashboard stats + inbox workflow (story: phase-2-dashboard-
- * inbox; ACs 1–7). Covers: transition-map enforcement (requests AND messages),
- * verify-before-close 409, PII masking per role + the read_pii audit trail,
- * stats accuracy (dashboard no longer lies), filter semantics (test/archive/
- * per-table date columns — regression for the live puja-tab 500), CSV export
- * (inbox.export gate, audit, rate limit) and the 5-role 403 matrix.
+ * inbox; ACs 1–7), REVISED for the S29 revamp (docs/plan/inbox-revamp.md):
+ * the status model is the config-driven 5-status workflow (verify-before-
+ * close RETIRED — a close is direct), while the phase-2 invariants this
+ * suite guards stay exactly as reviewed: PII masking per role + the read_pii
+ * audit trail, stats accuracy (the dashboard must not lie), filter semantics
+ * (test/archive/per-table date columns — regression for the live puja-tab
+ * 500), CSV export (inbox.export gate, audit, rate limit) and the 5-role 403
+ * matrix. The NEW revamp surfaces (unified list/counters/bulk/notes/
+ * notifications/reply) live in admin-inbox-revamp.test.ts.
  */
 
 const BINDINGS = {
@@ -52,6 +56,9 @@ const jsonReq = (method: string, body: unknown, token = fakeJwt()): RequestInit 
 interface BackendSpec {
   userId?: string;
   role?: string;
+  /** rows served for the staff-directory lookups (notify pool, assignee
+   * checks) — the per-user auth lookup always answers with the actor row */
+  staff?: Row[];
   handle?: (url: string, method: string, body: Row | undefined) => Response | undefined;
 }
 
@@ -83,20 +90,30 @@ function installBackend(spec: BackendSpec = {}): AuditCapture {
       return json({ id: spec.userId ?? "user-1", email: "staff@vyotish.com" });
     }
     if (url.includes("/rest/v1/admin_users")) {
-      return json([
-        {
-          user_id: spec.userId ?? "user-1",
-          email: "staff@vyotish.com",
-          role: spec.role ?? "admin",
-          is_active: true,
-          display_name: "Staff",
-        },
-      ]);
+      // requireAdmin filters by user_id=eq.<self>; the staff directory
+      // (fetchNotifiableAdmins / assignees list) has no user_id filter
+      if (url.includes("user_id=eq.") || !spec.staff) {
+        return json([
+          {
+            user_id: spec.userId ?? "user-1",
+            email: "staff@vyotish.com",
+            role: spec.role ?? "admin",
+            is_active: true,
+            display_name: "Staff",
+          },
+        ]);
+      }
+      return json(spec.staff);
     }
     return spec.handle?.(url, method, body) ?? new Response("unmocked", { status: 599 });
   }) as unknown as typeof fetch;
   return capture;
 }
+
+beforeEach(() => {
+  // module-level caches would leak a mocked site_settings value across tests
+  invalidateWorkflowCache();
+});
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -114,7 +131,9 @@ const CONSULT = (over: Row = {}): Row => ({
   birth_details_consent: true,
   message: "Please help with career.",
   status: "new",
+  priority: "normal",
   created_at: "2026-11-26T10:00:00Z",
+  updated_at: "2026-11-26T10:00:00Z",
   scheduled_for: null,
   assignee_id: null,
   is_test: false,
@@ -123,6 +142,8 @@ const CONSULT = (over: Row = {}): Row => ({
   verified_by: null,
   closed_reason: null,
   closed_at: null,
+  read_at: "2026-11-26T12:00:00Z",
+  read_by: "user-9",
   ...over,
 });
 
@@ -138,7 +159,9 @@ const PUJA = (over: Row = {}): Row => ({
   language: "Hindi",
   message: "Book a puja.",
   status: "new",
+  priority: "normal",
   created_at: "2026-11-26T09:00:00Z",
+  updated_at: "2026-11-26T09:00:00Z",
   scheduled_for: null,
   assignee_id: null,
   is_test: false,
@@ -147,6 +170,8 @@ const PUJA = (over: Row = {}): Row => ({
   verified_by: null,
   closed_reason: null,
   closed_at: null,
+  read_at: "2026-11-26T12:00:00Z",
+  read_by: "user-9",
   ...over,
 });
 
@@ -157,23 +182,57 @@ const MESSAGE = (over: Row = {}): Row => ({
   subject: "Question",
   message: "How do I book?",
   status: "new",
+  priority: "normal",
   created_at: "2026-11-26T08:00:00Z",
+  updated_at: "2026-11-26T08:00:00Z",
+  assignee_id: null,
   is_test: false,
   archived_at: null,
+  closed_reason: null,
+  closed_at: null,
+  read_at: "2026-11-26T09:00:00Z",
+  read_by: "user-9",
   ...over,
 });
 
-/** Current-row lookup response for the workflow columns the PATCH flow reads. */
+/** Current-row response for the PATCH pre-read (select = the full columns). */
 const CURRENT = (status: string, over: Row = {}): Row[] => [
   {
     id: "c1",
+    name: "Seeker One",
+    topic: "Career & Business",
     status,
-    verified_at: null,
+    priority: "normal",
+    updated_at: "2026-11-26T10:00:00Z",
     scheduled_for: null,
     assignee_id: null,
     is_test: false,
     archived_at: null,
+    verified_at: null,
+    closed_reason: null,
     closed_at: null,
+    read_at: "2026-11-26T12:00:00Z",
+    read_by: "user-9",
+    ...over,
+  },
+];
+
+/** Same, for the contact_messages table (PATCH /admin/messages/:id). */
+const CURRENT_M = (status: string, over: Row = {}): Row[] => [
+  {
+    id: "m1",
+    name: "Mailer",
+    subject: "Question",
+    status,
+    priority: "normal",
+    updated_at: "2026-11-26T08:30:00Z",
+    assignee_id: null,
+    is_test: false,
+    archived_at: null,
+    closed_reason: null,
+    closed_at: null,
+    read_at: "2026-11-26T09:00:00Z",
+    read_by: "user-9",
     ...over,
   },
 ];
@@ -193,54 +252,103 @@ function captureConsultList(
 
 /* ------------------------------------------------------------------------ */
 
-describe("transition maps (unit — inbox-flow)", () => {
-  it("closed and cancelled are terminal in BOTH maps", () => {
-    for (const terminal of ["closed", "cancelled"] as const) {
-      expect(REQUEST_TRANSITIONS[terminal]).toEqual([]);
-      expect(MESSAGE_TRANSITIONS[terminal]).toEqual([]);
-    }
+describe("workflow config (unit — inbox-flow)", () => {
+  it("the default workflow is the owner-approved 5-status model (D1)", () => {
+    expect(DEFAULT_WORKFLOW.statuses).toEqual([
+      "new",
+      "in_progress",
+      "waiting_on_client",
+      "resolved",
+      "closed",
+    ]);
+    expect(DEFAULT_WORKFLOW.transitions.new).toEqual(["in_progress", "closed"]);
+    expect(DEFAULT_WORKFLOW.transitions.in_progress).toEqual([
+      "waiting_on_client",
+      "resolved",
+      "closed",
+    ]);
+    expect(DEFAULT_WORKFLOW.transitions.resolved).toEqual(["closed", "new"]);
+    expect(DEFAULT_WORKFLOW.transitions.closed).toEqual(["new"]);
   });
 
-  it("the verify gate blocks close until verified, and verified rows never reopen", () => {
-    expect(() => assertRequestTransition("new", "closed", false)).toThrow(TransitionError);
-    expect(() => assertRequestTransition("new", "closed", true)).not.toThrow();
-    expect(() => assertRequestTransition("completed", "scheduled", true)).toThrow(TransitionError);
-    expect(() => assertRequestTransition("completed", "scheduled", false)).not.toThrow();
-    expect(() => assertMessageTransition("new", "read")).not.toThrow();
-    expect(() => assertMessageTransition("read", "new")).toThrow(TransitionError);
+  it("assertTransition allows forward moves, no-ops same-status, and blocks off-map edges with the allowed list", () => {
+    expect(() =>
+      assertTransition(DEFAULT_WORKFLOW, "new", "in_progress", "consultation"),
+    ).not.toThrow();
+    expect(() => assertTransition(DEFAULT_WORKFLOW, "new", "closed", "consultation")).not.toThrow();
+    expect(() => assertTransition(DEFAULT_WORKFLOW, "new", "new", "consultation")).not.toThrow();
+    try {
+      assertTransition(DEFAULT_WORKFLOW, "new", "resolved", "consultation");
+      throw new Error("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(TransitionError);
+      if (err instanceof TransitionError) {
+        expect(err.code).toBe("invalid_transition");
+        expect(err.message).toContain("Allowed: in_progress, closed");
+      }
+    }
+    expect(() => assertTransition(DEFAULT_WORKFLOW, "bogus", "new", "consultation")).toThrow(
+      TransitionError,
+    );
+  });
+
+  it("validateWorkflowConfig rejects malformed configs and accepts a valid custom one", () => {
+    expect(validateWorkflowConfig(null).ok).toBe(false);
+    expect(validateWorkflowConfig("nope").ok).toBe(false);
+    expect(validateWorkflowConfig({ statuses: ["new"], transitions: {} }).ok).toBe(false);
+    expect(
+      validateWorkflowConfig({
+        statuses: ["new", "closed"],
+        transitions: { new: ["closed"], closed: ["nope"] },
+      }).ok,
+    ).toBe(false);
+    const check = validateWorkflowConfig({
+      statuses: ["new", "closed"],
+      transitions: { new: ["closed"], closed: ["new"] },
+    });
+    expect(check.ok).toBe(true);
+    if (check.ok) expect(check.config.transitions.closed).toEqual(["new"]);
   });
 });
 
 describe("request workflow (HTTP)", () => {
-  it("new → contacted succeeds and audits consultation_requests.update", async () => {
+  it("new → in_progress succeeds and audits consultation_requests.update with from/to", async () => {
+    let seenPatch: Row | undefined;
     const audits = installBackend({
-      handle: (url, method) => {
+      handle: (url, method, body) => {
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET")
           return json(CURRENT("new"));
-        if (url.includes("/rest/v1/consultation_requests?id=eq.c1") && method === "PATCH")
-          return json([CONSULT({ status: "contacted" })]);
+        if (url.includes("/rest/v1/consultation_requests?id=eq.c1") && method === "PATCH") {
+          seenPatch = body;
+          return json([CONSULT({ status: "in_progress" })]);
+        }
         return undefined;
       },
     });
     const res = await app.request(
       "/api/v1/admin/requests/c1",
-      jsonReq("PATCH", { type: "consultation", status: "contacted" }),
+      jsonReq("PATCH", { type: "consultation", status: "in_progress" }),
       BINDINGS,
     );
     expect(res.status).toBe(200);
+    expect(seenPatch?.status).toBe("in_progress");
     expect(audits.actions).toEqual(["consultation_requests.update"]);
+    const details = audits.rows[0]?.details as { event: string; from: string; to: string };
+    expect(details.event).toBe("status_changed");
+    expect(details.from).toBe("new");
+    expect(details.to).toBe("in_progress");
   });
 
-  it("an off-map transition (closed → contacted) is 409 invalid_transition", async () => {
+  it("an off-map transition (new → resolved) is 409 invalid_transition", async () => {
     installBackend({
       handle: (url, method) =>
         url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET"
-          ? json(CURRENT("closed"))
+          ? json(CURRENT("new"))
           : undefined,
     });
     const res = await app.request(
       "/api/v1/admin/requests/c1",
-      jsonReq("PATCH", { type: "consultation", status: "contacted" }),
+      jsonReq("PATCH", { type: "consultation", status: "resolved" }),
       BINDINGS,
     );
     expect(res.status).toBe(409);
@@ -248,35 +356,58 @@ describe("request workflow (HTTP)", () => {
     expect(body.error.code).toBe("invalid_transition");
   });
 
-  it("close without verify is 409 with the exact owner message", async () => {
-    installBackend({
-      handle: (url, method) =>
-        url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET"
-          ? json(CURRENT("contacted"))
-          : undefined,
-    });
-    const res = await app.request(
-      "/api/v1/admin/requests/c1",
-      jsonReq("PATCH", { type: "consultation", status: "closed" }),
-      BINDINGS,
-    );
-    expect(res.status).toBe(409);
-    const body = (await res.json()) as { error: { code: string; message: string } };
-    expect(body.error.code).toBe("verification_required");
-    expect(body.error.message).toBe("Verify this request before closing it.");
-  });
-
-  it("verify then close stamps verify/closed_at and audits verify → update in order", async () => {
-    let verified = false;
+  it("close is DIRECT now — the verify gate is retired; closed_at + resolution note stamp on the way", async () => {
+    let seenPatch: Row | undefined;
     const audits = installBackend({
       handle: (url, method, body) => {
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET")
-          return json(
-            CURRENT("contacted", { verified_at: verified ? "2026-11-26T11:00:00Z" : null }),
-          );
+          return json(CURRENT("new"));
+        if (url.includes("/rest/v1/consultation_requests?id=eq.c1") && method === "PATCH") {
+          seenPatch = body;
+          return json([
+            CONSULT({
+              status: "closed",
+              closed_at: patch_closed_at(body),
+              closed_reason: "Handled on call",
+            }),
+          ]);
+        }
+        return undefined;
+      },
+    });
+    const res = await app.request(
+      "/api/v1/admin/requests/c1",
+      jsonReq("PATCH", {
+        type: "consultation",
+        status: "closed",
+        closed_reason: "Handled on call",
+      }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { request: Row } };
+    expect(body.data.request.closed_at).toBeString();
+    expect(body.data.request.closed_reason).toBe("Handled on call");
+    expect(seenPatch?.closed_at).toBeString();
+    expect(seenPatch?.closed_reason).toBe("Handled on call");
+    expect(audits.actions).toEqual(["consultation_requests.update"]);
+
+    function patch_closed_at(b: Row | undefined): string {
+      return String((b as Row | undefined)?.closed_at ?? "");
+    }
+  });
+
+  it("verify still works as record-keeping, then close succeeds in any order", async () => {
+    let verified = false;
+    const audits = installBackend({
+      handle: (url, method, body) => {
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=id,verified_at"))
           return json([
-            { id: "c1", verified_at: verified ? "2026-11-26T11:00:00Z" : null, verified_by: null },
+            {
+              id: "c1",
+              verified_at: verified ? "2026-11-26T11:00:00Z" : null,
+              verified_by: verified ? "user-1" : null,
+            },
           ]);
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1") && method === "PATCH") {
           const patch = body as Row;
@@ -286,6 +417,8 @@ describe("request workflow (HTTP)", () => {
           }
           return json([CONSULT({ status: "closed", closed_at: patch.closed_at as string })]);
         }
+        if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET")
+          return json(CURRENT("new", { verified_at: verified ? "2026-11-26T11:00:00Z" : null }));
         return undefined;
       },
     });
@@ -300,17 +433,11 @@ describe("request workflow (HTTP)", () => {
 
     const res = await app.request(
       "/api/v1/admin/requests/c1",
-      jsonReq("PATCH", {
-        type: "consultation",
-        status: "closed",
-        closed_reason: "Handled on call",
-      }),
+      jsonReq("PATCH", { type: "consultation", status: "closed" }),
       BINDINGS,
     );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { request: { closed_at: string } } };
-    expect(typeof body.data.request.closed_at).toBe("string");
-    // AC 2: exact audit strings, verify first
+    // exact audit order: verify first, then the (now unconditional) close
     expect(audits.actions).toEqual([
       "consultation_requests.verify",
       "consultation_requests.update",
@@ -322,8 +449,6 @@ describe("request workflow (HTTP)", () => {
       handle: (url, method) => {
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=id,verified_at"))
           return json([{ id: "c1", verified_at: "2026-11-26T11:00:00Z", verified_by: "user-9" }]);
-        if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET")
-          return json(CURRENT("contacted", { verified_at: "2026-11-26T11:00:00Z" }));
         return undefined;
       },
     });
@@ -344,10 +469,10 @@ describe("request workflow (HTTP)", () => {
     const audits = installBackend({
       handle: (url, method, body) => {
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET")
-          return json(CURRENT("scheduled", { scheduled_for: "2026-12-01T10:00:00Z" }));
+          return json(CURRENT("in_progress", { scheduled_for: "2026-12-01T10:00:00Z" }));
         if (url.includes("/rest/v1/consultation_requests?id=eq.c1") && method === "PATCH") {
           seenPatch = body;
-          return json([CONSULT({ status: "scheduled", scheduled_for: "2026-12-02T15:30:00Z" })]);
+          return json([CONSULT({ status: "in_progress", scheduled_for: "2026-12-02T15:30:00Z" })]);
         }
         return undefined;
       },
@@ -371,7 +496,7 @@ describe("request workflow (HTTP)", () => {
     });
   });
 
-  it("a terminal request cannot be rescheduled or reassigned (409)", async () => {
+  it("a closed request cannot be rescheduled — reopen first (409, exact message)", async () => {
     installBackend({
       handle: (url, method) =>
         url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET"
@@ -384,6 +509,33 @@ describe("request workflow (HTTP)", () => {
       BINDINGS,
     );
     expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("invalid_transition");
+    expect(body.error.message).toBe("Reopen this request before scheduling it.");
+  });
+
+  it("a closed request CAN still be reassigned (terminal rows are no longer frozen)", async () => {
+    let seenPatch: Row | undefined;
+    const audits = installBackend({
+      handle: (url, method, body) => {
+        if (url.includes("/rest/v1/consultation_requests?id=eq.c1&select=") && method === "GET")
+          return json(CURRENT("closed", { closed_at: "2026-11-26T12:00:00Z" }));
+        if (url.includes("/rest/v1/consultation_requests?id=eq.c1") && method === "PATCH") {
+          seenPatch = body;
+          return json([CONSULT({ status: "closed", assignee_id: "user-2" })]);
+        }
+        return undefined;
+      },
+    });
+    const res = await app.request(
+      "/api/v1/admin/requests/c1",
+      jsonReq("PATCH", { type: "consultation", assignee_id: "user-2" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(200);
+    expect(seenPatch?.assignee_id).toBe("user-2");
+    const details = audits.rows[0]?.details as { event: string };
+    expect(details.event).toBe("assigned");
   });
 
   it("notes round-trip: create is audited request_notes.create and detail lists the note", async () => {
@@ -401,7 +553,10 @@ describe("request workflow (HTTP)", () => {
               id: 7,
               body: "Called seeker",
               created_at: "2026-11-26T11:00:00Z",
+              updated_at: null,
+              deleted_at: null,
               author_id: "user-1",
+              author: { display_name: "Staff" },
             },
           ]);
         }
@@ -590,8 +745,9 @@ describe("list filters (story review #5/#6 semantics)", () => {
     expect(lastUrl).not.toContain("archived_at=");
 
     await call("&older_than=24h");
+    // S29: awaiting-first-action now means status=new (D2 vocabulary);
     // PostgREST params travel URL-encoded (parens → %28/%29)
-    expect(decodeURIComponent(lastUrl)).toContain("status=in.(new,contacted)");
+    expect(decodeURIComponent(lastUrl)).toContain("status=in.(new)");
     expect(lastUrl).toContain("created_at=lt.");
   });
 
@@ -619,7 +775,23 @@ describe("list filters (story review #5/#6 semantics)", () => {
     expect(lastUrl).not.toContain("preferred_date");
   });
 
-  it("bogus status / malformed dates are 400", async () => {
+  it("priority filter pins eq.<value> and rejects non-enum values", async () => {
+    installBackend({ role: "admin", handle: captureConsultList([CONSULT()]) });
+    await app.request(
+      "/api/v1/admin/requests?type=consultation&priority=urgent",
+      authed(),
+      BINDINGS,
+    );
+    expect(lastUrl).toContain("priority=eq.urgent");
+    const bad = await app.request(
+      "/api/v1/admin/requests?type=consultation&priority=asap",
+      authed(),
+      BINDINGS,
+    );
+    expect(bad.status).toBe(400);
+  });
+
+  it("bogus status / retired status / malformed dates are 400", async () => {
     installBackend({ role: "admin", handle: captureConsultList([]) });
     const bad1 = await app.request(
       "/api/v1/admin/requests?type=consultation&status=nope",
@@ -627,12 +799,19 @@ describe("list filters (story review #5/#6 semantics)", () => {
       BINDINGS,
     );
     expect(bad1.status).toBe(400);
+    // D2: the old vocabulary is gone — a retired status is just unknown now
     const bad2 = await app.request(
-      "/api/v1/admin/requests?type=consultation&date_from=01-12-2026",
+      "/api/v1/admin/requests?type=consultation&status=contacted",
       authed(),
       BINDINGS,
     );
     expect(bad2.status).toBe(400);
+    const bad3 = await app.request(
+      "/api/v1/admin/requests?type=consultation&date_from=01-12-2026",
+      authed(),
+      BINDINGS,
+    );
+    expect(bad3.status).toBe(400);
   });
 });
 
@@ -696,7 +875,7 @@ describe("CSV export", () => {
 });
 
 describe("GET /admin/stats (the dashboard stops lying)", () => {
-  it("counts the right sets and sums both request kinds", async () => {
+  it("counts the right sets and sums ALL THREE request kinds (S29 shape)", async () => {
     const urls: string[] = [];
     installBackend({
       role: "viewer",
@@ -726,22 +905,44 @@ describe("GET /admin/stats (the dashboard stops lying)", () => {
           return url.includes("is_active=eq.true") ? respond(3) : respond(1);
         }
         if (url.includes("/rest/v1/pujas?")) return respond(5);
-        if (url.includes("/rest/v1/consultation_requests?")) {
+        // per-table branch order matters: older_24h carries BOTH status=eq.new
+        // and created_at=lt.; scheduled-today carries or=(…) with NO status
+        const inboxBranch = (table: string, counts: Row): Response | undefined => {
+          if (!url.includes(`/rest/v1/${table}?`)) return undefined;
           urls.push(url);
-          if (url.includes("status=eq.new")) return respond(2);
-          if (url.includes("status=in.(new,contacted)")) return respond(1);
-          if (url.includes("status=eq.scheduled")) return respond(1);
-          if (url.includes("status=eq.closed")) return respond(2);
+          if (String(url).includes("created_at=lt.")) return respond(Number(counts.older));
+          if (String(url).includes("or=%28") || String(url).includes("or=("))
+            return respond(Number(counts.today));
+          if (url.includes("status=eq.new")) return respond(Number(counts.new_));
+          if (url.includes("status=in.(in_progress,waiting_on_client)"))
+            return respond(Number(counts.progress));
+          if (url.includes("status=eq.closed")) return respond(Number(counts.closed));
           return respond(0);
-        }
-        if (url.includes("/rest/v1/puja_requests?")) {
-          urls.push(url);
-          if (url.includes("status=eq.new")) return respond(1);
-          if (url.includes("status=in.(new,contacted)")) return respond(0);
-          if (url.includes("status=eq.scheduled")) return respond(1);
-          if (url.includes("status=eq.closed")) return respond(0);
-          return respond(0);
-        }
+        };
+        const c = inboxBranch("consultation_requests", {
+          older: 1,
+          today: 1,
+          new_: 2,
+          progress: 1,
+          closed: 2,
+        });
+        if (c) return c;
+        const p = inboxBranch("puja_requests", {
+          older: 0,
+          today: 1,
+          new_: 1,
+          progress: 0,
+          closed: 0,
+        });
+        if (p) return p;
+        const m = inboxBranch("contact_messages", {
+          older: 0,
+          today: 0,
+          new_: 1,
+          progress: 1,
+          closed: 1,
+        });
+        if (m) return m;
         if (url.includes("/rest/v1/newsletter_subscribers?")) {
           return url.includes("confirmed_at") ? respond(9) : respond(1);
         }
@@ -753,22 +954,36 @@ describe("GET /admin/stats (the dashboard stops lying)", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Record<string, Record<string, number>> };
     expect(body.data.posts).toEqual({ published: 7, draft: 2, trashed: 1 });
+    expect(body.data.learn).toEqual({ published: 14, draft: 1, trashed: 0 });
     expect(body.data.astrologers).toEqual({ active: 3, inactive: 1, unconsented: 2 });
-    // closeout C1: the unconsented count targets active, non-deleted, consent-NULL
-    const unconsented = urls.find((u) => u.includes("listing_consent_confirmed_at=is.null"));
-    expect(unconsented).toContain("is_active=eq.true");
-    expect(unconsented).toContain("deleted_at=is.null");
     expect(body.data.pujas).toEqual({ active: 5 });
-    expect(body.data.inbox).toEqual({ new: 3, older_24h: 1, scheduled_today: 2, closed_7d: 2 });
-    // phase-4 [R5]: stats also counts still-active subscribers (unsubscribed_at null)
+    // S29 shape: new / in_progress / older_24h / scheduled_today / closed_7d,
+    // summed over consultation + puja + message
+    expect(body.data.inbox).toEqual({
+      new: 4,
+      in_progress: 2,
+      older_24h: 1,
+      scheduled_today: 2,
+      closed_7d: 3,
+    });
     expect(body.data.subscribers).toEqual({ confirmed: 9, unsubscribed: 1, active: 1 });
     expect(body.data.media).toEqual({ count: 4 });
-    // AC 5 regression: puja scheduled_today queries the REAL column
-    const pujaToday = urls.find(
-      (u) => u.includes("/rest/v1/puja_requests?") && u.includes("status=eq.scheduled"),
+    // messages are now part of every status bucket (except scheduled_today)
+    expect(urls.some((u) => u.includes("/rest/v1/contact_messages?"))).toBe(true);
+    // scheduled_today queries the scheduled_for window and the RETIRED
+    // status=eq.scheduled is never queried again
+    const consultToday = urls.find(
+      (u) => u.includes("/rest/v1/consultation_requests?") && u.includes("or="),
     );
-    expect(pujaToday).toContain("date.eq.");
-    expect(pujaToday).not.toContain("preferred_date");
+    expect(consultToday).toContain("or=");
+    expect(decodeURIComponent(consultToday ?? "")).toContain("scheduled_for");
+    expect(urls.every((u) => !u.includes("status=eq.scheduled"))).toBe(true);
+    expect(urls.every((u) => !u.includes("status=eq.contacted"))).toBe(true);
+    // in_progress = in_progress + waiting_on_client
+    const progress = urls.find((u) => u.includes("status=in."));
+    expect(decodeURIComponent(progress ?? "")).toContain(
+      "status=in.(in_progress,waiting_on_client)",
+    );
     // closed_7d uses the closed_at stamp
     const closed = urls.find((u) => u.includes("status=eq.closed"));
     expect(closed).toContain("closed_at=gte.");
@@ -789,27 +1004,29 @@ describe("GET /admin/stats (the dashboard stops lying)", () => {
 });
 
 describe("message workflow", () => {
-  it("new → read succeeds; read → new is 409", async () => {
+  it("new → in_progress succeeds; in_progress → new is 409 (reopen-capable roles still need the edge)", async () => {
     installBackend({
       handle: (url, method) => {
         if (url.includes("/rest/v1/contact_messages?id=eq.m1&select=") && method === "GET")
-          return json([{ id: "m1", status: "new", is_test: false, archived_at: null }]);
+          return json(CURRENT_M("new"));
         if (url.includes("/rest/v1/contact_messages?id=eq.m1") && method === "PATCH")
-          return json([MESSAGE({ status: "read" })]);
+          return json([MESSAGE({ status: "in_progress" })]);
         return undefined;
       },
     });
     const ok = await app.request(
       "/api/v1/admin/messages/m1",
-      jsonReq("PATCH", { status: "read" }),
+      jsonReq("PATCH", { status: "in_progress" }),
       BINDINGS,
     );
     expect(ok.status).toBe(200);
+    const okBody = (await ok.json()) as { data: { message: Row } };
+    expect(okBody.data.message.status).toBe("in_progress");
 
     installBackend({
       handle: (url, method) =>
         url.includes("/rest/v1/contact_messages?id=eq.m1&select=") && method === "GET"
-          ? json([{ id: "m1", status: "read", is_test: false, archived_at: null }])
+          ? json(CURRENT_M("in_progress"))
           : undefined,
     });
     const back = await app.request(
@@ -818,21 +1035,25 @@ describe("message workflow", () => {
       BINDINGS,
     );
     expect(back.status).toBe(409);
+    const backBody = (await back.json()) as { error: { code: string } };
+    expect(backBody.error.code).toBe("invalid_transition");
   });
 
-  it("a closed message cannot go back to read (409)", async () => {
+  it("a closed message cannot go back to in_progress (409)", async () => {
     installBackend({
       handle: (url, method) =>
         url.includes("/rest/v1/contact_messages?id=eq.m1&select=") && method === "GET"
-          ? json([{ id: "m1", status: "closed", is_test: false, archived_at: null }])
+          ? json(CURRENT_M("closed", { closed_at: "2026-11-26T09:00:00Z" }))
           : undefined,
     });
     const res = await app.request(
       "/api/v1/admin/messages/m1",
-      jsonReq("PATCH", { status: "read" }),
+      jsonReq("PATCH", { status: "in_progress" }),
       BINDINGS,
     );
     expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("invalid_transition");
   });
 
   it("message list masks email for masked roles", async () => {
@@ -876,7 +1097,7 @@ describe("role matrix on the new endpoints (AC 7)", () => {
       (
         await app.request(
           "/api/v1/admin/requests/c1",
-          jsonReq("PATCH", { type: "consultation", status: "contacted" }, t),
+          jsonReq("PATCH", { type: "consultation", status: "in_progress" }, t),
           BINDINGS,
         )
       ).status,

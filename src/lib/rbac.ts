@@ -57,6 +57,9 @@ export const CAPABILITIES = [
   "inbox.write",
   "inbox.read_pii",
   "inbox.export",
+  // S29: move a resolved/closed request back to new (super_admin/admin only —
+  // booking_manager works scoped rows but cannot reopen)
+  "inbox.reopen",
   // settings & site
   "settings.read",
   "settings.write",

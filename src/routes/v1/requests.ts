@@ -3,12 +3,16 @@
  * Epic 5.2/5.3 booking-request endpoints. Anon inserts into the
  * consultation_requests / puja_requests tables (RLS: anon can insert own).
  * Phone/email validation + same-isolate throttle + Turnstile bot check
- * (admin brief; skipped while TURNSTILE_SECRET_KEY is unset). Admin notify
- * stays with 6.4.
+ * (admin brief; skipped while TURNSTILE_SECRET_KEY is unset). After a saved
+ * insert, S29's inbox hook notifies staff and (when site_settings
+ * inbox.auto_assignment is enabled) round-robin assigns the new request —
+ * best-effort via waitUntil, never part of the visitor's response.
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { onNewPublicRequest } from "../../lib/inbox-notify";
 import { parseValidatedPhone } from "../../lib/phone";
+import { supabaseCreds } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -163,10 +167,34 @@ requestsRoute.post("/requests/consultation", async (c) => {
     );
   }
   const rows = (await res.json()) as Array<{ id: string }>;
+  const requestId = rows[0]?.id ?? null;
+  if (requestId) {
+    const creds = supabaseCreds(c);
+    if (creds) {
+      // off the response path (Workers keeps it alive via waitUntil; plain
+      // Bun/test runtimes fall back to a floating promise — the hook never
+      // throws)
+      try {
+        c.executionCtx.waitUntil(
+          onNewPublicRequest(c.env, creds, {
+            kind: "consultation",
+            requestId,
+            requestLabel: topic,
+          }),
+        );
+      } catch {
+        void onNewPublicRequest(c.env, creds, {
+          kind: "consultation",
+          requestId,
+          requestLabel: topic,
+        });
+      }
+    }
+  }
   return c.json(
     {
       data: {
-        id: rows[0]?.id ?? null,
+        id: requestId,
         status: "received",
         note: "Your consultation request is saved and routed to the admin inbox. Astrologers respond personally — expect contact within 24–48 hours.",
       },
@@ -278,10 +306,31 @@ requestsRoute.post("/requests/puja", async (c) => {
     );
   }
   const rows = (await res.json()) as Array<{ id: string }>;
+  const requestId = rows[0]?.id ?? null;
+  if (requestId) {
+    const creds = supabaseCreds(c);
+    if (creds) {
+      const pujaLabel =
+        typeof body.puja_slug === "string" && body.puja_slug.trim()
+          ? body.puja_slug.trim()
+          : "Puja request";
+      try {
+        c.executionCtx.waitUntil(
+          onNewPublicRequest(c.env, creds, { kind: "puja", requestId, requestLabel: pujaLabel }),
+        );
+      } catch {
+        void onNewPublicRequest(c.env, creds, {
+          kind: "puja",
+          requestId,
+          requestLabel: pujaLabel,
+        });
+      }
+    }
+  }
   return c.json(
     {
       data: {
-        id: rows[0]?.id ?? null,
+        id: requestId,
         status: "received",
         note: "Your poojan request is saved and routed to the admin inbox. The team confirms muhurat, samagri and mode personally.",
       },

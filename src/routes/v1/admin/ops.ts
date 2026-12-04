@@ -28,6 +28,11 @@ import type { AppEnvWithAdmin } from "../../../env";
 import { requireCapability } from "../../../lib/admin-auth";
 import { diffBeforeAfter, writeAudit } from "../../../lib/audit";
 import { pingFrontendDeployHook } from "../../../lib/deploy-hook";
+import {
+  invalidateWorkflowCache,
+  validateWorkflowConfig,
+  WORKFLOW_SETTING_KEY,
+} from "../../../lib/inbox-flow";
 import { adminActionLimited } from "../../../lib/rate-limit";
 import { roleCan } from "../../../lib/rbac";
 import { safeQuery } from "../../../lib/safe-query";
@@ -585,6 +590,27 @@ adminOpsRoute.put("/admin/settings/:key", async (c) => {
         400,
       );
     }
+  }
+  // Inbox workflow shape check (S29) — the same back-door protection as the
+  // nav check above: inbox routes cache this config and silently fall back
+  // to the default when it is malformed, so writing garbage through this
+  // path must fail with the exact validator the runtime uses, or custom
+  // statuses would quietly stop working.
+  if (key === WORKFLOW_SETTING_KEY) {
+    const wf = validateWorkflowConfig(body.value);
+    if (!wf.ok) {
+      return c.json(
+        {
+          error: {
+            code: "validation_error",
+            message: "Invalid inbox workflow — statuses + transitions do not match the shape",
+            details: wf.errors.slice(0, 25).map((message) => ({ field: "value", message })),
+          },
+        },
+        400,
+      );
+    }
+    invalidateWorkflowCache(); // writes take effect without waiting out the 60s cache
   }
   // previous row first, so the audit shows what changed (who-changed-what)
   const prevRes = await rest(

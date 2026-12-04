@@ -313,10 +313,10 @@ describe("admin inboxes (requests + messages)", () => {
     expect(res.status).toBe(400);
   });
 
-  it("patches a request status to scheduled (workflow map: new → scheduled)", async () => {
+  it("patches a request status through the config workflow (new → in_progress)", async () => {
     let seen: Record<string, unknown> | undefined;
     mockSupabase((url, init) => {
-      // Phase 2 PATCH flow first reads the current row for the transition map
+      // The PATCH flow first reads the current row for the workflow check
       // (restList sends no explicit method — GET is implicit)
       if (
         url.includes("/rest/v1/puja_requests?id=eq.r9&select=") &&
@@ -326,28 +326,43 @@ describe("admin inboxes (requests + messages)", () => {
           {
             id: "r9",
             status: "new",
+            priority: "normal",
+            updated_at: "2026-11-26T10:00:00Z",
             verified_at: null,
             scheduled_for: null,
             assignee_id: null,
             is_test: false,
             archived_at: null,
+            closed_reason: null,
             closed_at: null,
+            read_at: null,
+            read_by: null,
           },
         ]);
       }
       if (url.includes("/rest/v1/puja_requests?id=eq.r9") && init?.method === "PATCH") {
         seen = JSON.parse(init.body as string) as Record<string, unknown>;
-        return json([{ id: "r9", status: "scheduled" }]);
+        return json([{ id: "r9", status: "in_progress" }]);
       }
       return identityOk(url);
     });
     const res = await app.request(
       "/api/v1/admin/requests/r9",
-      patch({ type: "puja", status: "scheduled" }),
+      patch({ type: "puja", status: "in_progress" }),
       BINDINGS,
     );
     expect(res.status).toBe(200);
-    expect(seen?.status).toBe("scheduled");
+    expect(seen?.status).toBe("in_progress");
+  });
+
+  it("still rejects a retired legacy status (scheduled is a field now, not a status)", async () => {
+    mockSupabase(identityOk);
+    const res = await app.request(
+      "/api/v1/admin/requests/r9",
+      patch({ type: "puja", status: "scheduled" }),
+      BINDINGS,
+    );
+    expect(res.status).toBe(400);
   });
 
   it("patches a contact message to closed", async () => {

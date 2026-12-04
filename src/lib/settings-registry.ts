@@ -106,6 +106,36 @@ export const SETTINGS_REGISTRY: Record<string, SettingDef> = {
     capability: "settings.engine",
     public: true,
   },
+  // S29 inbox revamp — the generic settings PUT structurally re-validates
+  // inbox.workflow (validateWorkflowConfig), matching the nav_config back
+  // door; corrupt/missing configs fall back to the built-in default.
+  "inbox.workflow": {
+    group: "Inbox",
+    label: "Inbox workflow",
+    description_en:
+      "Request statuses + allowed transitions JSON. Shape is validated on save; a broken or missing config falls back to the built-in 5-status default.",
+    type: "json",
+    capability: "settings.write",
+    public: false,
+  },
+  "inbox.auto_assignment": {
+    group: "Inbox",
+    label: "Auto-assignment",
+    description_en:
+      'JSON {"enabled": false, "strategy": "round_robin"} — when enabled, new public requests are assigned round-robin to active inbox writers.',
+    type: "json",
+    capability: "settings.write",
+    public: false,
+  },
+  "inbox.email_notify": {
+    group: "Inbox",
+    label: "Email notifications",
+    description_en:
+      "Also email staff on assignment/mention/new request. Requires the SEND_EMAIL binding (Cloudflare Email Routing); in-app notifications always fire.",
+    type: "boolean",
+    capability: "settings.write",
+    public: false,
+  },
   "public.engine_month_system": {
     group: "Engine",
     label: "Month system",
