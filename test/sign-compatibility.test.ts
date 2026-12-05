@@ -13,6 +13,7 @@
  * silently skipped).
  */
 import { describe, expect, it } from "bun:test";
+import hindiPairsData from "../src/data/sign-compatibility/pairs.hi.json";
 import {
   allCanonicalPairs,
   aspectFor,
@@ -20,6 +21,7 @@ import {
   isZodiacSign,
   PAIR_CONTENT_COUNT,
   pairContent,
+  SIGN_META,
   signCompatibilityFacts,
   signCompatibilityScores,
   signPairResult,
@@ -27,6 +29,8 @@ import {
   ZODIAC_SIGNS,
   type ZodiacSign,
 } from "../src/engine";
+import { BHAKOOT_DOSHA, RASHI_LORDS } from "../src/engine/matching-data";
+import { SIGNS_HI } from "../src/engine/names";
 
 const SIGNS = ZODIAC_SIGNS as readonly ZodiacSign[];
 
@@ -34,6 +38,118 @@ const SIGNS = ZODIAC_SIGNS as readonly ZodiacSign[];
 function* orderedPairs(): Generator<[ZodiacSign, ZodiacSign]> {
   for (const a of SIGNS) for (const b of SIGNS) yield [a, b];
 }
+
+describe("public compatibility reading", () => {
+  it("provides one unique Hindi translation per English field and preserves pair structure", () => {
+    expect(hindiPairsData.map((record) => record.pair)).toEqual(allCanonicalPairs());
+    const seen = new Set<string>();
+    for (const slug of allCanonicalPairs()) {
+      const en = pairContent(slug);
+      const hi = pairContent(slug, "hi");
+      expect(hi.aspect).toBe(en.aspect);
+      expect(Object.keys(hi.categories)).toEqual(Object.keys(en.categories));
+      expect(hi.tips.length).toBe(en.tips.length);
+      for (const sign of slug.split("-") as ZodiacSign[]) {
+        expect(hi.overall.verdict).toContain(SIGNS_HI[SIGNS.indexOf(sign)]!);
+      }
+      for (const text of [hi.overall.verdict, ...Object.values(hi.categories), ...hi.tips]) {
+        expect(text).toMatch(/[\u0904-\u0939]/u);
+        expect(text).not.toMatch(/[A-Za-z]/);
+        const normalized = text
+          .normalize("NFC")
+          .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+          .trim();
+        expect(seen.has(normalized)).toBe(false);
+        expect(normalized).not.toMatch(/शादी (हरगिज़|कभी) न करें|रिश्ता असफल होना तय है/);
+        seen.add(normalized);
+      }
+    }
+  });
+
+  it("matches the English score and ordering for all 144 Hindi lookups", () => {
+    for (const [a, b] of orderedPairs()) {
+      const english = signPairResult(a, b);
+      const { requested, ...hindi } = signPairResult(a, b, "hi");
+      const { requested: reverse, ...mirror } = signPairResult(b, a, "hi");
+      expect(requested).toEqual({ sign1: a, sign2: b });
+      expect(reverse).toEqual({ sign1: b, sign2: a });
+      expect(hindi).toEqual(mirror);
+      expect(hindi.language).toBe("hi");
+      expect(hindi.overall.score).toBe(english.overall.score);
+      expect(hindi.overall.band).toBe(english.overall.band);
+      expect(hindi.score_factors).toEqual(english.score_factors);
+      expect(hindi.facts).toMatchObject({
+        aspect: english.facts.aspect,
+        degrees: english.facts.degrees,
+      });
+      expect(hindi.categories.map(({ key, score }) => [key, score])).toEqual(
+        english.categories.map(({ key, score }) => [key, score]),
+      );
+    }
+  });
+
+  it("explains the same overall score and returns the same complete reading in both orders", () => {
+    for (const [a, b] of orderedPairs()) {
+      const { requested, ...reading } = signPairResult(a, b);
+      const { requested: reverse, ...mirror } = signPairResult(b, a);
+      expect(requested).toEqual({ sign1: a, sign2: b });
+      expect(reverse).toEqual({ sign1: b, sign2: a });
+      expect(reading).toEqual(mirror);
+      const { aspect_base, element_points, ruler_points } = reading.score_factors;
+      expect(reading.overall.score).toBe(
+        Math.max(35, Math.min(95, aspect_base + element_points + ruler_points)),
+      );
+      expect(reading.overall.verdict.trim()).not.toBe("");
+      expect(reading.categories.map(({ key }) => key)).toEqual([
+        "love",
+        "sexual",
+        "friendship",
+        "communication",
+        "trust",
+        "emotional",
+      ]);
+      expect(reading.categories.every(({ explanation }) => explanation.trim())).toBe(true);
+      expect(reading.tips.every((tip) => tip.trim())).toBe(true);
+    }
+  });
+
+  it("uses distinct pair prose and applies the correct traditional ruler terms", () => {
+    const seen = new Set<string>();
+    for (const slug of allCanonicalPairs()) {
+      const content = pairContent(slug);
+      const fields = [
+        content.overall.verdict,
+        ...Object.values(content.categories),
+        ...content.tips,
+      ];
+      for (const text of fields) {
+        const normalized = text
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim();
+        expect(seen.has(normalized)).toBe(false);
+        expect(normalized).not.toMatch(/\b(doomed|guaranteed|must not marry|cannot marry)\b/);
+        seen.add(normalized);
+      }
+    }
+    expect(signCompatibilityFacts("cancer", "scorpio").ruler_note).toContain(
+      "Moon is traditionally in fall in Scorpio",
+    );
+    expect(signCompatibilityFacts("libra", "scorpio").ruler_note).toContain(
+      "Mars is traditionally in detriment in Libra",
+    );
+    expect(signCompatibilityFacts("gemini", "virgo").ruler_note).toContain(
+      "Mercury is traditionally exalted in Virgo",
+    );
+  });
+
+  it("uses the same seven traditional sign rulers and keeps Western scoring distinct from Bhakoot", () => {
+    expect(SIGNS.map((sign) => SIGN_META[sign].ruler)).toEqual([...RASHI_LORDS]);
+    expect(BHAKOOT_DOSHA.has("5/9")).toBe(true);
+    expect(signPairResult("aries", "leo").facts.aspect).toBe("trine");
+    expect(signPairResult("aries", "leo").overall.score).toBe(91);
+  });
+});
 
 describe("sign-compatibility engine — geometry", () => {
   it("classifies aspects by wheel distance d = min(diff, 12 − diff)", () => {

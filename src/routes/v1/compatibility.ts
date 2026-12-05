@@ -31,6 +31,10 @@ const META = {
   note: "Sun-sign compatibility is an interpretive method, not a scientific measure — guidance and entertainment only.",
 };
 
+const META_HI = {
+  note: "सूर्य-राशि की अनुकूलता एक ज्योतिषीय व्याख्या है। इसे सामान्य मार्गदर्शन और मनोरंजन के लिए पढ़ें।",
+};
+
 /** GET /compatibility/signs — the 12 signs for selectors/hubs (wheel order). */
 compatibilityRoute.get("/compatibility/signs", (c) => {
   const signs = ZODIAC_SIGNS.map((slug) => {
@@ -51,12 +55,13 @@ compatibilityRoute.get("/compatibility/signs", (c) => {
 });
 
 /**
- * GET /compatibility/signs/pair?sign1=&sign2= — full symmetric result.
+ * GET /compatibility/signs/pair?sign1=&sign2=&lang=en|hi — full symmetric result.
  * Same sign allowed (conjunction pairs are nuanced, not auto-perfect).
  */
 compatibilityRoute.get("/compatibility/signs/pair", (c) => {
   const sign1 = c.req.query("sign1");
   const sign2 = c.req.query("sign2");
+  const lang = c.req.query("lang");
 
   const missing = [!sign1 && "sign1", !sign2 && "sign2"].filter(Boolean);
   if (missing.length > 0) {
@@ -69,10 +74,14 @@ compatibilityRoute.get("/compatibility/signs/pair", (c) => {
       { sign1: sign1 ?? null, sign2: sign2 ?? null },
     );
   }
+  if (lang !== undefined && lang !== "en" && lang !== "hi") {
+    return badRequest(c, "lang must be en or hi", { received: lang });
+  }
 
   try {
-    const result = signPairResult(sign1!, sign2!);
-    return c.json({ data: result, meta: META });
+    const result = signPairResult(sign1, sign2, lang);
+    c.header("Content-Language", result.language);
+    return c.json({ data: result, meta: result.language === "hi" ? META_HI : META });
   } catch (err) {
     if (err instanceof UnknownSignError) return badRequest(c, err.message);
     // Missing editorial content is a deploy-time gap, not a user error —

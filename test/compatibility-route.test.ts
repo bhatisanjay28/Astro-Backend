@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import app from "../src/app";
+import type { SignPairResult } from "../src/engine/sign-compatibility";
 
 interface SignsResponse {
   data?: {
@@ -75,6 +76,10 @@ describe("GET /api/v1/compatibility/signs", () => {
     });
     const scorpio = json.data?.signs.find((s) => s.slug === "scorpio");
     expect(scorpio?.co_ruler).toBe("Pluto");
+    expect(scorpio?.approximate_dates).toBe("Oct 23 – Nov 21");
+    expect(json.data?.signs.find((s) => s.slug === "libra")?.approximate_dates).toBe(
+      "Sep 23 – Oct 22",
+    );
   });
 });
 
@@ -93,6 +98,22 @@ describe("GET /api/v1/compatibility/signs/pair", () => {
     expect(bad1.status).toBe(400);
     const bad2 = await getPair("Aries", "leo");
     expect(bad2.status).toBe(400);
+  });
+
+  it("serves the Hindi edition through lang and uses English by default", async () => {
+    const path = "/api/v1/compatibility/signs/pair?sign1=virgo&sign2=gemini";
+    const hindi = await app.request(path + "&lang=hi");
+    const english = await app.request(path);
+    expect(hindi.status).toBe(200);
+    expect(hindi.headers.get("Content-Language")).toBe("hi");
+    expect(english.headers.get("Content-Language")).toBe("en");
+    const { data } = (await hindi.json()) as { data: SignPairResult };
+    expect(data.language).toBe("hi");
+    expect(data.facts.ruler_note).toContain("बुध कन्या राशि में उच्च");
+    expect(data.overall.score).toBe(47);
+    expect(data.verified).toBe(true);
+    expect(data.overall.verdict).toMatch(/मिथुन|कन्या/);
+    expect((await app.request(path + "&lang=fr")).status).toBe(400);
   });
 
   it("returns the full payload for a valid pair (red until content lands)", async () => {

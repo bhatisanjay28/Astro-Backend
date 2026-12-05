@@ -27,168 +27,40 @@
  * content pipeline); missing keys throw loudly — no runtime filler copy.
  */
 
+import hindiPairsData from "../data/sign-compatibility/pairs.hi.json";
 import pairsData from "../data/sign-compatibility/pairs.json";
+import {
+  ASPECT_BASE,
+  ASPECT_DEGREES,
+  ASPECTS,
+  type Aspect,
+  DETRIMENT_IN,
+  ELEMENT_MODIFIER,
+  type Element,
+  type ElementRelation,
+  EXALTED_IN,
+  FALL_IN,
+  SCORE_CEILING,
+  SCORE_FLOOR,
+  SHARED_RULER,
+  SIGN_META,
+  ZODIAC_SIGNS,
+  type ZodiacSign,
+} from "../data/sign-compatibility/reference";
+import { PLANETS_HI, SIGNS_HI } from "./names";
 
-// ---------------------------------------------------------------------------
-// Sign table (pair-matrix §1.1; sanskrit/approx dates parity with
-// SUN_SIGN_META in calculators.ts, kept inline so this module is self-contained)
-// ---------------------------------------------------------------------------
-
-export const ZODIAC_SIGNS = [
-  "aries",
-  "taurus",
-  "gemini",
-  "cancer",
-  "leo",
-  "virgo",
-  "libra",
-  "scorpio",
-  "sagittarius",
-  "capricorn",
-  "aquarius",
-  "pisces",
-] as const;
-export type ZodiacSign = (typeof ZODIAC_SIGNS)[number];
-
-export type Element = "Fire" | "Earth" | "Air" | "Water";
-export type Modality = "Cardinal" | "Fixed" | "Mutable";
-export type Polarity = "Yang" | "Yin";
-
-export interface SignMeta {
-  name: string;
-  sanskrit: string;
-  element: Element;
-  modality: Modality;
-  polarity: Polarity;
-  /** Classical ruler (the only ruler that enters the scoring — D-ZC8 spec). */
-  ruler: string;
-  /** Modern co-ruler — displayed for transparency, never scored (pair-matrix §2 design choices). */
-  coRuler: string | null;
-  approxDates: string;
-}
-
-export const SIGN_META: Record<ZodiacSign, SignMeta> = {
-  aries: {
-    name: "Aries",
-    sanskrit: "Mesha",
-    element: "Fire",
-    modality: "Cardinal",
-    polarity: "Yang",
-    ruler: "Mars",
-    coRuler: null,
-    approxDates: "Mar 21 – Apr 19",
-  },
-  taurus: {
-    name: "Taurus",
-    sanskrit: "Vrishabha",
-    element: "Earth",
-    modality: "Fixed",
-    polarity: "Yin",
-    ruler: "Venus",
-    coRuler: null,
-    approxDates: "Apr 20 – May 20",
-  },
-  gemini: {
-    name: "Gemini",
-    sanskrit: "Mithuna",
-    element: "Air",
-    modality: "Mutable",
-    polarity: "Yang",
-    ruler: "Mercury",
-    coRuler: null,
-    approxDates: "May 21 – Jun 20",
-  },
-  cancer: {
-    name: "Cancer",
-    sanskrit: "Karka",
-    element: "Water",
-    modality: "Cardinal",
-    polarity: "Yin",
-    ruler: "Moon",
-    coRuler: null,
-    approxDates: "Jun 21 – Jul 22",
-  },
-  leo: {
-    name: "Leo",
-    sanskrit: "Simha",
-    element: "Fire",
-    modality: "Fixed",
-    polarity: "Yang",
-    ruler: "Sun",
-    coRuler: null,
-    approxDates: "Jul 23 – Aug 22",
-  },
-  virgo: {
-    name: "Virgo",
-    sanskrit: "Kanya",
-    element: "Earth",
-    modality: "Mutable",
-    polarity: "Yin",
-    ruler: "Mercury",
-    coRuler: null,
-    approxDates: "Aug 23 – Sep 22",
-  },
-  libra: {
-    name: "Libra",
-    sanskrit: "Tula",
-    element: "Air",
-    modality: "Cardinal",
-    polarity: "Yang",
-    ruler: "Venus",
-    coRuler: null,
-    approxDates: "Sep 23 – Oct 23",
-  },
-  scorpio: {
-    name: "Scorpio",
-    sanskrit: "Vrishchika",
-    element: "Water",
-    modality: "Fixed",
-    polarity: "Yin",
-    ruler: "Mars",
-    coRuler: "Pluto",
-    approxDates: "Oct 23 – Nov 21",
-  },
-  sagittarius: {
-    name: "Sagittarius",
-    sanskrit: "Dhanu",
-    element: "Fire",
-    modality: "Mutable",
-    polarity: "Yang",
-    ruler: "Jupiter",
-    coRuler: null,
-    approxDates: "Nov 22 – Dec 21",
-  },
-  capricorn: {
-    name: "Capricorn",
-    sanskrit: "Makara",
-    element: "Earth",
-    modality: "Cardinal",
-    polarity: "Yin",
-    ruler: "Saturn",
-    coRuler: null,
-    approxDates: "Dec 22 – Jan 19",
-  },
-  aquarius: {
-    name: "Aquarius",
-    sanskrit: "Kumbha",
-    element: "Air",
-    modality: "Fixed",
-    polarity: "Yang",
-    ruler: "Saturn",
-    coRuler: "Uranus",
-    approxDates: "Jan 20 – Feb 18",
-  },
-  pisces: {
-    name: "Pisces",
-    sanskrit: "Meena",
-    element: "Water",
-    modality: "Mutable",
-    polarity: "Yin",
-    ruler: "Jupiter",
-    coRuler: "Neptune",
-    approxDates: "Feb 19 – Mar 20",
-  },
-};
+export {
+  ASPECTS,
+  type Aspect,
+  type Element,
+  type ElementRelation,
+  type Modality,
+  type Polarity,
+  SIGN_META,
+  type SignMeta,
+  ZODIAC_SIGNS,
+  type ZodiacSign,
+} from "../data/sign-compatibility/reference";
 
 export function isZodiacSign(value: unknown): value is ZodiacSign {
   return typeof value === "string" && (ZODIAC_SIGNS as readonly string[]).includes(value);
@@ -204,103 +76,14 @@ function wheelOrder(a: ZodiacSign, b: ZodiacSign): [ZodiacSign, ZodiacSign] {
   return ZODIAC_SIGNS.indexOf(a) <= ZODIAC_SIGNS.indexOf(b) ? [a, b] : [b, a];
 }
 
-// ---------------------------------------------------------------------------
-// Aspects (pair-matrix §1.2) — d = min(diff, 12 − diff)
-// ---------------------------------------------------------------------------
-
-export const ASPECTS = [
-  "conjunction",
-  "semisextile",
-  "sextile",
-  "square",
-  "trine",
-  "quincunx",
-  "opposition",
-] as const;
-export type Aspect = (typeof ASPECTS)[number];
-
-const ASPECT_BY_D: Aspect[] = [
-  "conjunction",
-  "semisextile",
-  "sextile",
-  "square",
-  "trine",
-  "quincunx",
-  "opposition",
-];
-const ASPECT_DEGREES: Record<Aspect, number> = {
-  conjunction: 0,
-  semisextile: 30,
-  sextile: 60,
-  square: 90,
-  trine: 120,
-  quincunx: 150,
-  opposition: 180,
-};
-const ASPECT_BASE: Record<Aspect, number> = {
-  trine: 88,
-  conjunction: 80,
-  sextile: 78,
-  opposition: 62,
-  semisextile: 54,
-  quincunx: 48,
-  square: 45,
-};
-
 export function aspectFor(a: ZodiacSign, b: ZodiacSign): Aspect {
   const diff = Math.abs(ZODIAC_SIGNS.indexOf(a) - ZODIAC_SIGNS.indexOf(b));
-  return ASPECT_BY_D[Math.min(diff, 12 - diff)]!;
+  return ASPECTS[Math.min(diff, 12 - diff)]!;
 }
-
-// ---------------------------------------------------------------------------
-// Dignities (pair-matrix §1.3, from Wikipedia "Essential dignity") — classical
-// rulers only; a ruler IN its own sign(s) is a shared-ruler case, not a modifier
-// ---------------------------------------------------------------------------
-
-const EXALTED_IN: Record<string, ZodiacSign> = {
-  Sun: "aries",
-  Moon: "taurus",
-  Mercury: "virgo",
-  Venus: "pisces",
-  Mars: "capricorn",
-  Jupiter: "cancer",
-  Saturn: "libra",
-};
-const DETRIMENT_IN: Record<string, ZodiacSign[]> = {
-  Sun: ["aquarius"],
-  Moon: ["capricorn"],
-  Mercury: ["sagittarius", "pisces"],
-  Venus: ["scorpio", "aries"],
-  Mars: ["libra", "taurus"],
-  Jupiter: ["gemini", "virgo"],
-  Saturn: ["cancer", "leo"],
-};
-const FALL_IN: Record<string, ZodiacSign[]> = {
-  Sun: ["libra"],
-  Moon: ["scorpio"],
-  Mercury: ["pisces"],
-  Venus: ["virgo"],
-  Mars: ["cancer"],
-  Jupiter: ["capricorn"],
-  Saturn: ["aries"],
-};
-
-// Shared-ruler pairs (pair-matrix §2 step 4). The +2 rows are a ruler's two
-// domiciles; the +1 rows are traditional-only (modern co-rulers differ) and
-// stay flagged DISPUTED per research §6.9.
-const SHARED_RULER: Record<string, { planet: string; bonus: number; disputed: boolean }> = {
-  "gemini-virgo": { planet: "Mercury", bonus: 2, disputed: false },
-  "taurus-libra": { planet: "Venus", bonus: 2, disputed: false },
-  "aries-scorpio": { planet: "Mars", bonus: 1, disputed: true },
-  "sagittarius-pisces": { planet: "Jupiter", bonus: 1, disputed: true },
-  "capricorn-aquarius": { planet: "Saturn", bonus: 1, disputed: true },
-};
 
 // ---------------------------------------------------------------------------
 // Scoring (pair-matrix §2) — canonical formula
 // ---------------------------------------------------------------------------
-
-export type ElementRelation = "same" | "complementary" | "cross" | "contrary";
 
 /** Classical contrariety mapping (research §2.1/§3): complementary fire–air and earth–water; contrary fire–water and earth–air; the rest cross. */
 export function elementRelation(a: Element, b: Element): ElementRelation {
@@ -313,16 +96,6 @@ export function elementRelation(a: Element, b: Element): ElementRelation {
   if (fireWater || earthAir) return "contrary";
   return "cross";
 }
-
-const ELEMENT_MODIFIER: Record<ElementRelation, number> = {
-  same: 0,
-  complementary: 3,
-  cross: 0,
-  contrary: -3,
-};
-
-const SCORE_FLOOR = 35;
-const SCORE_CEILING = 95;
 
 function clampScore(value: number): number {
   return Math.min(SCORE_CEILING, Math.max(SCORE_FLOOR, value));
@@ -361,6 +134,12 @@ export interface PairScores {
   band: string;
   band_note: string;
   categories: Record<CategoryKey, number>;
+  factors: {
+    aspect_base: number;
+    element_relation: ElementRelation;
+    element_points: number;
+    ruler_points: number;
+  };
 }
 
 export type CategoryKey =
@@ -379,6 +158,16 @@ export const BAND_NOTES: Record<string, string> = {
   "Very challenging": "growth-intensive — both partners must stretch",
 };
 
+type CompatibilityLanguage = "en" | "hi";
+
+const BAND_NOTES_HI: Record<string, string> = {
+  Excellent: "तालमेल सहज है। उसकी कद्र करते रहें।",
+  Strong: "स्वाभाविक तालमेल है। जहाँ मतभेद हैं, वहाँ मिलकर रास्ता निकाला जा सकता है।",
+  Mixed: "कोशिश से तालमेल बन सकता है।",
+  Challenging: "अलग-अलग रफ़्तार को समझना और टकराव से सीखना मदद कर सकता है।",
+  "Very challenging": "एक-दूसरे के साथ ढलने में दोनों को अधिक प्रयास करना पड़ सकता है।",
+};
+
 function bandFor(score: number): string {
   if (score >= 85) return "Excellent";
   if (score >= 70) return "Strong";
@@ -392,34 +181,38 @@ function rulerNote(
   a: ZodiacSign,
   b: ZodiacSign,
   shared: { planet: string; disputed: boolean } | null,
+  lang: CompatibilityLanguage,
 ): string {
-  if (shared) {
-    if (shared.disputed) {
-      return `both classically ruled by ${shared.planet} (modern co-rulers differ)`;
-    }
-    return `both ruled by ${shared.planet}`;
-  }
   const parts: string[] = [];
-  const aIn = dignityOfDirection(b, a); // B's ruler placed in A's sign
-  const bIn = dignityOfDirection(a, b);
-  if (EXALTED_IN[SIGN_META[b].ruler] === a)
+  if (shared) {
+    const modern = shared.disputed ? " (modern rulers differ)" : "";
     parts.push(
-      `${SIGN_META[b].ruler} (the ${SIGN_META[b].name} ruler) is exalted in ${SIGN_META[a].name}`,
+      lang === "hi"
+        ? `पारंपरिक ज्योतिष में दोनों राशियों के स्वामी ${PLANETS_HI[shared.planet]} हैं।${shared.disputed ? " आधुनिक राशि स्वामी अलग हैं।" : ""}`
+        : `Both signs are traditionally ruled by ${shared.planet}${modern}.`,
     );
-  if (EXALTED_IN[SIGN_META[a].ruler] === b)
-    parts.push(
-      `${SIGN_META[a].ruler} (the ${SIGN_META[a].name} ruler) is exalted in ${SIGN_META[b].name}`,
-    );
-  const debilitated = (d: number) => d === -4;
-  if (debilitated(aIn) && debilitated(bIn))
-    parts.push("rulers in mutual detriment across the axis");
-  else {
-    if (debilitated(aIn))
-      parts.push(`${SIGN_META[b].ruler} is debilitated in ${SIGN_META[a].name}`);
-    if (debilitated(bIn))
-      parts.push(`${SIGN_META[a].ruler} is debilitated in ${SIGN_META[b].name}`);
   }
-  return parts.length > 0 ? parts.join("; ") : "no classical dignity interaction";
+  if (a !== b) {
+    for (const [source, target] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const ruler = SIGN_META[source].ruler;
+      const points = dignityOfDirection(source, target);
+      if (points === 0) continue;
+      const fall = FALL_IN[ruler]?.includes(target);
+      const name = SIGN_META[target].name;
+      const nameHi = SIGNS_HI[ZODIAC_SIGNS.indexOf(target)];
+      const english = points > 0 ? "exalted" : fall ? "in fall" : "in detriment";
+      const hindi = points > 0 ? "उच्च" : fall ? "नीच" : "अपनी राशि के ठीक सामने";
+      parts.push(
+        lang === "hi"
+          ? `पारंपरिक ज्योतिष में ${PLANETS_HI[ruler]} ${nameHi} राशि में ${hindi} माने जाते हैं।`
+          : `${ruler} is traditionally ${english} in ${name}.`,
+      );
+    }
+  }
+  return parts.join(" ");
 }
 
 /**
@@ -441,8 +234,9 @@ export function signCompatibilityScores(a: ZodiacSign, b: ZodiacSign): PairScore
 
   const shared = a === b ? null : (SHARED_RULER[canonicalPairSlug(a, b)] ?? null);
   const sharedBonus = shared?.bonus ?? 0;
-
-  const score = clampScore(base + ELEMENT_MODIFIER[elRel] + dignityTotal + sharedBonus);
+  const elementPoints = ELEMENT_MODIFIER[elRel];
+  const rulerPoints = dignityTotal + sharedBonus;
+  const score = clampScore(base + elementPoints + rulerPoints);
   const band = bandFor(score);
 
   const chemistry =
@@ -460,6 +254,12 @@ export function signCompatibilityScores(a: ZodiacSign, b: ZodiacSign): PairScore
     score,
     band,
     band_note: BAND_NOTES[band]!,
+    factors: {
+      aspect_base: base,
+      element_relation: elRel,
+      element_points: elementPoints,
+      ruler_points: rulerPoints,
+    },
     categories: {
       love: clampScore(score + 4),
       sexual: clampScore(score + (chemistry ? 6 : 2)),
@@ -472,7 +272,11 @@ export function signCompatibilityScores(a: ZodiacSign, b: ZodiacSign): PairScore
 }
 
 /** Facts block for the UI chips (pure display; canonical sign order keeps it symmetric). */
-export function signCompatibilityFacts(a: ZodiacSign, b: ZodiacSign): PairFacts {
+export function signCompatibilityFacts(
+  a: ZodiacSign,
+  b: ZodiacSign,
+  lang: CompatibilityLanguage = "en",
+): PairFacts {
   const [x, y] = wheelOrder(a, b);
   const aspect = aspectFor(x, y);
   const A = SIGN_META[x];
@@ -485,7 +289,7 @@ export function signCompatibilityFacts(a: ZodiacSign, b: ZodiacSign): PairFacts 
     modality_pair: `${A.modality} × ${B.modality}`,
     polarity_pair: `${A.polarity} × ${B.polarity}`,
     rulers: `${A.ruler} / ${B.ruler}`,
-    ruler_note: rulerNote(x, y, shared),
+    ruler_note: rulerNote(x, y, shared, lang),
     shared_ruler: shared ? { planet: shared.planet, disputed: shared.disputed } : null,
   };
 }
@@ -502,17 +306,20 @@ export interface PairContentRecord {
   tips: string[];
 }
 
-const PAIR_CONTENT = new Map<string, PairContentRecord>();
-for (const record of pairsData as PairContentRecord[]) {
-  PAIR_CONTENT.set(record.pair, record);
-}
+const PAIR_CONTENT = {
+  en: new Map((pairsData as PairContentRecord[]).map((record) => [record.pair, record])),
+  hi: new Map((hindiPairsData as PairContentRecord[]).map((record) => [record.pair, record])),
+};
 
-export const PAIR_CONTENT_COUNT = PAIR_CONTENT.size;
+export const PAIR_CONTENT_COUNT = PAIR_CONTENT.en.size;
 
 /** Editorial content for a canonical pair slug. Missing keys throw — callers must never render filler. */
-export function pairContent(pairSlug: string): PairContentRecord {
-  const record = PAIR_CONTENT.get(pairSlug);
-  if (!record) throw new Error(`no compatibility content for pair "${pairSlug}"`);
+export function pairContent(
+  pairSlug: string,
+  lang: CompatibilityLanguage = "en",
+): PairContentRecord {
+  const record = PAIR_CONTENT[lang].get(pairSlug);
+  if (!record) throw new Error(`no compatibility content for pair "${pairSlug}" (${lang})`);
   return record;
 }
 
@@ -529,22 +336,34 @@ export const CATEGORY_LABELS: Record<CategoryKey, string> = {
   emotional: "Emotional Compatibility",
 };
 
+const CATEGORY_LABELS_HI: Record<CategoryKey, string> = {
+  love: "प्रेम",
+  sexual: "यौन अनुकूलता",
+  friendship: "मैत्री",
+  communication: "संवाद",
+  trust: "विश्वास",
+  emotional: "भावनात्मक अनुकूलता",
+};
+
 export const COMPATIBILITY_DISCLAIMER =
-  "Zodiac sign compatibility readings on Vyotish are for guidance and entertainment purposes only. Real relationships depend on the whole people in them, not just sun signs.";
+  "This Sun-sign reading is for general guidance and entertainment. Use Kundli Matching to compare birth charts in the Vedic tradition. Relationship decisions depend on the people involved.";
 
 export const COMPATIBILITY_METHOD_NOTE =
-  "Scores derive from classical Western sign-geometry factors — aspect (angular distance between signs), element, modality and traditional planetary rulers — using a fixed documented formula. This is an interpretive method, not a scientific measure.";
+  "Vyotish uses Western tropical Sun signs. The sign distance starts the score at 45–88 points. Element combinations and traditional rulers adjust that base. The editorial scale runs from 35 to 95 points. Modality and polarity describe the pairing.";
 
 export interface SignPairResult {
   pair: string;
+  language: CompatibilityLanguage;
   requested: { sign1: ZodiacSign; sign2: ZodiacSign };
   facts: PairFacts;
   overall: { score: number; band: string; band_note: string; verdict: string };
+  score_factors: PairScores["factors"];
+  /** Legacy category scores are kept for API clients. The reading displays prose only. */
   categories: Array<{ key: string; label: string; score: number; explanation: string }>;
   tips: string[];
   disclaimer: string;
   method_note: string;
-  /** Content sign-off: owner approved the 78-record set 2026-11-22 (P11-class). */
+  /** Owner-approved English and Hindi editorial editions. */
   verified: boolean;
 }
 
@@ -558,20 +377,24 @@ export class UnknownSignError extends Error {
  * Full symmetric result for two signs (any order; canonicalised internally).
  * Throws UnknownSignError for invalid slugs and Error for missing content.
  */
-export function signPairResult(sign1: string, sign2: string): SignPairResult {
+export function signPairResult(
+  sign1: string,
+  sign2: string,
+  lang: CompatibilityLanguage = "en",
+): SignPairResult {
   if (!isZodiacSign(sign1)) throw new UnknownSignError(sign1);
   if (!isZodiacSign(sign2)) throw new UnknownSignError(sign2);
   const a = sign1 as ZodiacSign;
   const b = sign2 as ZodiacSign;
   const slug = canonicalPairSlug(a, b);
-  const content = pairContent(slug);
-  const facts = signCompatibilityFacts(a, b);
+  const content = pairContent(slug, lang);
+  const facts = signCompatibilityFacts(a, b, lang);
   const scores = signCompatibilityScores(a, b);
 
   const categories = (Object.keys(CATEGORY_LABELS) as Array<keyof typeof CATEGORY_LABELS>).map(
     (key) => ({
       key,
-      label: CATEGORY_LABELS[key],
+      label: (lang === "hi" ? CATEGORY_LABELS_HI : CATEGORY_LABELS)[key],
       score: scores.categories[key],
       explanation: content.categories[key],
     }),
@@ -579,20 +402,26 @@ export function signPairResult(sign1: string, sign2: string): SignPairResult {
 
   return {
     pair: slug,
+    language: lang,
     requested: { sign1: a, sign2: b },
     facts,
     overall: {
       score: scores.score,
       band: scores.band,
-      band_note: scores.band_note,
+      band_note: lang === "hi" ? BAND_NOTES_HI[scores.band]! : scores.band_note,
       verdict: content.overall.verdict,
     },
+    score_factors: scores.factors,
     categories,
     tips: content.tips,
-    disclaimer: COMPATIBILITY_DISCLAIMER,
-    method_note: COMPATIBILITY_METHOD_NOTE,
-    // Owner content sign-off 2026-11-22 — the "interpretive method" UI tag
-    // renders only while this is false. Method framing/disclaimer stay.
+    disclaimer:
+      lang === "hi"
+        ? "यह सूर्य-राशि की व्याख्या सामान्य मार्गदर्शन और मनोरंजन के लिए है। वैदिक परंपरा में जन्म-कुंडलियों की तुलना के लिए कुंडली मिलान का उपयोग करें। रिश्ते के फैसले दोनों लोगों पर निर्भर करते हैं।"
+        : COMPATIBILITY_DISCLAIMER,
+    method_note:
+      lang === "hi"
+        ? "Vyotish पाश्चात्य ट्रॉपिकल सूर्य राशियों का उपयोग करता है। राशि की दूरी से 45–88 के बीच आधार अंक मिलते हैं। तत्व और पारंपरिक राशि स्वामी इन अंकों को बदलते हैं। संपादकीय पैमाना 35–95 अंक है। राशि के गुण और ध्रुवीयता जोड़ी का वर्णन करते हैं।"
+        : COMPATIBILITY_METHOD_NOTE,
     verified: true,
   };
 }
