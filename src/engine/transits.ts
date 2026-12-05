@@ -15,8 +15,9 @@ import { saturnSiderealLon } from "./bodies";
 import { type KundliInput, planetaryPositions, SIGNS } from "./kundli";
 
 const SIGNS_COUNT = 12;
-const SAMPLE_DAYS = 20;
-const BACKWARD_SAMPLE_DAYS = 30;
+// Saturn can cross a boundary and reverse within nine days (Libra, 2041).
+// Use the same cadence in both directions so that pass is included.
+const SAMPLE_DAYS = 5;
 /** An exit from the trio is "final" when Saturn stays out ≥ this many days. */
 const FINAL_EXIT_DAYS = 200;
 const MAX_SEARCH_YEARS = 31; // Saturn's circuit ≈ 29.46y
@@ -34,6 +35,8 @@ export interface SadeSatiPhase {
 
 export interface SadeSatiResult {
   in_sade_sati: boolean;
+  /** Saturn momentarily lies outside the trio during a grouped window. */
+  retrograde_gap: boolean;
   phase: 1 | 2 | 3 | null;
   /** Dhaiya: Saturn transiting the 4th or 8th sign from natal Moon. */
   in_dhaiya: boolean;
@@ -152,8 +155,8 @@ function currentWindowStart(moonSign: number, now: Date): Date | null {
       cursor.getTime() > limitMs &&
       !inTrio(signIndexOf(saturnSiderealLon(cursor)), moonSign)
     ) {
-      outsideDays += BACKWARD_SAMPLE_DAYS;
-      cursor = new Date(cursor.getTime() - BACKWARD_SAMPLE_DAYS * 86400000);
+      outsideDays += SAMPLE_DAYS;
+      cursor = new Date(cursor.getTime() - SAMPLE_DAYS * 86400000);
     }
     if (cursor.getTime() <= limitMs) return null;
     if (outsideDays >= FINAL_EXIT_DAYS) return null; // window closed — between windows
@@ -161,7 +164,7 @@ function currentWindowStart(moonSign: number, now: Date): Date | null {
   }
   // Walk backward to this window's first trio entry, skipping interior dips.
   while (cursor.getTime() > limitMs) {
-    const prev = new Date(cursor.getTime() - BACKWARD_SAMPLE_DAYS * 86400000);
+    const prev = new Date(cursor.getTime() - SAMPLE_DAYS * 86400000);
     if (!inTrio(signIndexOf(saturnSiderealLon(prev)), moonSign)) {
       // Candidate re-entry between prev and cursor. Is the outside stretch
       // BEFORE prev a final exit or another interior dip?
@@ -169,7 +172,7 @@ function currentWindowStart(moonSign: number, now: Date): Date | null {
       const stretchLimit = back - FINAL_EXIT_DAYS * 86400000;
       let dipped = false;
       while (back > stretchLimit && back > limitMs) {
-        back -= 10 * 86400000;
+        back -= SAMPLE_DAYS * 86400000;
         if (inTrio(signIndexOf(saturnSiderealLon(new Date(back))), moonSign)) {
           dipped = true;
           break;
@@ -311,13 +314,14 @@ export function sadeSati(natal: KundliInput, now: Date = new Date()): SadeSatiRe
     const nowMs = now.getTime();
     const seg = phaseWindowsOut.find((w) => {
       const t = nowMs;
-      return t >= Date.parse(w.start) && t <= Date.parse(w.end);
+      return t >= Date.parse(w.start) && t < Date.parse(w.end);
     });
     phase = seg ? seg.phase : offset === 11 ? 1 : offset === 0 ? 2 : 3;
   }
 
   return {
     in_sade_sati: inSadeSati,
+    retrograde_gap: inSadeSati && !inTrio(saturnSign, moonSign),
     phase,
     in_dhaiya: dhaiyaHouse !== null,
     dhaiya_house: dhaiyaHouse,

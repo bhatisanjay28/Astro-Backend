@@ -221,16 +221,26 @@ export function interpretLagna(sign: string, lord: string): Interpretation {
 }
 
 const SADE_SATI_PHASE_MEANINGS: Record<number, string> = {
-  1: "Phase 1 (Saturn in the 12th from Moon): groundwork under pressure — expenses, sleep and detachment issues rise; the discipline learned here decides how the rest of the cycle lands.",
-  2: "Phase 2 (Saturn over the natal Moon): the peak — health, mind and close relationships are tested directly; steady routine, humility and honesty are the classical protections.",
-  3: "Phase 3 (Saturn in the 2nd from Moon): consolidation — finances, family and speech come under review; what was built in phases 1–2 starts to pay or teach.",
+  1: "Phase 1, with Saturn in the 12th from the Moon, is traditionally associated with simplifying commitments and letting go.",
+  2: "Phase 2, with Saturn in the natal Moon sign, is traditionally associated with reflection, responsibility and close relationships.",
+  3: "Phase 3, with Saturn in the 2nd from the Moon, is traditionally associated with family, resources and communication.",
 };
 
 export function interpretSadeSati(
   inWindow: boolean,
   phase: number | null,
   dhaiyaHouse: number | null,
+  retrogradeGap = false,
 ): Interpretation {
+  if (retrogradeGap) {
+    return {
+      verdict: "Sade Sati pause",
+      meaning:
+        "Saturn is temporarily outside the three signs. This calculation groups the next re-entry into the same window.",
+      guidance: [],
+      basis: "Grouped first-entry to final-exit convention",
+    };
+  }
   const parts: string[] = [];
   if (inWindow && phase) parts.push(SADE_SATI_PHASE_MEANINGS[phase] ?? "");
   if (dhaiyaHouse === 4)
@@ -239,7 +249,7 @@ export function interpretSadeSati(
     );
   if (dhaiyaHouse === 8)
     parts.push(
-      "Dhaiya (8th from Moon, Ashtama Shani): sudden obstacles and health attention — a testing but transformative Saturn transit.",
+      "Dhaiya in the 8th from the Moon (Ashtama Shani) is traditionally associated with adapting to change.",
     );
   return {
     verdict: inWindow
@@ -278,7 +288,7 @@ export function interpretManglik(
   return {
     verdict: isManglik ? "Manglik (Mars in a dosha house)" : "Not Manglik",
     meaning: isManglik
-      ? "Mars occupies the 1st/2nd/4th/7th/8th/12th from Lagna, Moon or Venus — the classical Mangal Dosha positions, tempering marriage matching with heat that a like-charted partner balances."
+      ? "Mars occupies a dosha house from Lagna, the Moon or Venus under this matching convention."
       : "Mars occupies none of the dosha houses from Lagna, Moon or Venus.",
     guidance: isManglik
       ? [
@@ -312,18 +322,19 @@ export function interpretKaalSarp(
   if (!present) {
     return {
       verdict: "No Kaal Sarp Yoga",
-      meaning: `At least one graha sits outside the Rahu–Ketu axis (Rahu in house ${rahuHouse}) — the full hemming the classical yoga requires is absent, so the yoga is not asserted.`,
+      meaning: `The seven grahas do not all fall on one side of the Rahu–Ketu axis. Rahu is in house ${rahuHouse}.`,
       guidance: [],
-      basis: "Classical definition (all seven grahas hemmed); research §4.2",
+      basis: "Full seven-graha enclosure convention; research §4.2",
     };
   }
   return {
     verdict: `Kaal Sarp Yoga — ${type ?? "type by Rahu's house"} (Rahu in house ${rahuHouse})`,
-    meaning: `All seven grahas are hemmed within the Rahu–Ketu axis. ${type ? (KAAL_SARP_TYPE_NOTES[type] ?? "") : ""} Classical texts describe life themes that oscillate between rapid rise and testing falls.`,
+    meaning:
+      `All seven grahas fall on one side of the Rahu–Ketu axis. ${type ? (KAAL_SARP_TYPE_NOTES[type] ?? "") : ""}`.trim(),
     guidance: [
       "Partial patterns are deliberately not asserted — see the planet table for each graha's side of the axis.",
     ],
-    basis: "Classical yoga; research §4.2",
+    basis: "Full seven-graha enclosure convention; research §4.2",
   };
 }
 

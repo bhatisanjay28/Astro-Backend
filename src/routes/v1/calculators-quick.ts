@@ -20,10 +20,12 @@ import {
   vehicleLuckyNumber,
   vehiclePlateAnalyser,
 } from "../../engine";
+import { civilDateInZone } from "../../engine/civil-date";
 import * as ENI from "../../engine/interpretations";
 import * as HII from "../../engine/interpretations-hi";
+import { digitalRoot, pythagoreanExpression } from "../../engine/tools";
 import type { AppEnv } from "../../env";
-import { isCalendarDate } from "../../lib/birth";
+import { birthDateProblem, isCalendarDate } from "../../lib/birth";
 import { localizeCalcValues } from "../../lib/localize";
 import { parseValidatedPhone } from "../../lib/phone";
 import { type CalculatorParam, calculatorLang, registerCalculator } from "./calculator-request";
@@ -62,6 +64,8 @@ registerCalculator(calculatorsQuickRoute, "/calculators/numerology", (c, param) 
   const I = interp(lang);
   const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
+  const dateProblem = birthDateProblem(date, param("date_zone"));
+  if (dateProblem) return badRequest(c, dateProblem);
   const nameParam = param("name");
   let nameResult: ReturnType<typeof nameNumerology> | null = null;
   if (nameParam) {
@@ -76,16 +80,8 @@ registerCalculator(calculatorsQuickRoute, "/calculators/numerology", (c, param) 
   });
   const day = Number(date.slice(8, 10));
   const digits = date.replace(/\D/g, "").split("").map(Number);
-  const dr = (n: number): number =>
-    n > 9
-      ? dr(
-          String(n)
-            .split("")
-            .reduce((a, x) => a + Number(x), 0),
-        )
-      : n;
-  const mulank = dr(day);
-  const bhagyank = dr(digits.reduce((a, x) => a + x, 0));
+  const mulank = digitalRoot(day);
+  const bhagyank = digitalRoot(digits.reduce((a, x) => a + x, 0));
   return c.json({
     data: localizeCalcValues(
       {
@@ -111,6 +107,8 @@ registerCalculator(calculatorsQuickRoute, "/calculators/lo-shu", (c, param) => {
   const lang = calculatorLang(param);
   const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
+  const dateProblem = birthDateProblem(date, param("date_zone"));
+  if (dateProblem) return badRequest(c, dateProblem);
   const result = loShuGrid(date);
   return c.json({
     data: localizeCalcValues(
@@ -129,6 +127,8 @@ registerCalculator(calculatorsQuickRoute, "/calculators/vehicle-number", (c, par
   const lang = calculatorLang(param);
   const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
+  const dateProblem = birthDateProblem(date, param("date_zone"));
+  if (dateProblem) return badRequest(c, dateProblem);
   const result = vehicleLuckyNumber(date);
   return c.json({
     data: localizeCalcValues(
@@ -149,12 +149,14 @@ registerCalculator(calculatorsQuickRoute, "/calculators/vehicle-number", (c, par
 registerCalculator(calculatorsQuickRoute, "/calculators/vehicle-plate", (c, param) => {
   const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
-  const plate = c.req
-    .query("plate")
-    ?.toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-  if (!plate || plate.length < 4 || plate.length > 12) {
-    return badRequest(c, "plate is required (4–12 alphanumeric characters, e.g. DL8CAF1234)");
+  const dateProblem = birthDateProblem(date, param("date_zone"));
+  if (dateProblem) return badRequest(c, dateProblem);
+  const plate = param("plate")?.replace(/[ -]/g, "");
+  if (!plate || !/^[A-Za-z0-9]{4,12}$/.test(plate) || !/[0-9]/.test(plate)) {
+    return badRequest(
+      c,
+      "Enter 4–12 plate letters and digits, with at least one digit (e.g. DL8CAF1234)",
+    );
   }
   const result = vehiclePlateAnalyser(plate, date);
   const lang = calculatorLang(param);
@@ -194,11 +196,15 @@ registerCalculator(calculatorsQuickRoute, "/calculators/mobile-numerology", (c, 
   });
 });
 
-/** GET /calculators/name-numerology?name=[&date=] — Chaldean reading with
- *  letter values; optional owner date adds root-vs-owner compatibility. */
+/** Name reading. The default Chaldean mode also accepts an optional owner birth date. */
 registerCalculator(calculatorsQuickRoute, "/calculators/name-numerology", (c, param) => {
   const name = requireName(param);
   if (!name) return badRequest(c, "name must be 1–60 letters (spaces/hyphens allowed)");
+  const system = param("system") ?? "chaldean";
+  if (system === "pythagorean") {
+    return c.json({ data: { ...pythagoreanExpression(name), engine_version: ENGINE_VERSION } });
+  }
+  if (system !== "chaldean") return badRequest(c, "Choose Chaldean or Pythagorean numerology");
   const result = nameNumerology(name);
   const dateParam = param("date");
   let ownerCompatibility: ReturnType<typeof numberCompatibility> | null = null;
@@ -206,6 +212,8 @@ registerCalculator(calculatorsQuickRoute, "/calculators/name-numerology", (c, pa
     if (!DATE_Q_RE.test(dateParam) || !isCalendarDate(dateParam)) {
       return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
     }
+    const dateProblem = birthDateProblem(dateParam, param("date_zone"));
+    if (dateProblem) return badRequest(c, dateProblem);
     ownerCompatibility = numberCompatibility(result.root, dateParam);
   }
   return c.json({
@@ -228,13 +236,15 @@ registerCalculator(calculatorsQuickRoute, "/calculators/name-numerology", (c, pa
 registerCalculator(calculatorsQuickRoute, "/calculators/age", (c, param) => {
   const date = requireDate(param);
   if (!date) return badRequest(c, "date must be a valid YYYY-MM-DD calendar date");
-  const now = param("now") ?? new Date().toISOString().slice(0, 10);
+  const dateProblem = birthDateProblem(date, param("date_zone"));
+  if (dateProblem) return badRequest(c, dateProblem);
+  const now = param("now") ?? civilDateInZone(new Date(), param("date_zone") ?? "UTC");
   if (!DATE_Q_RE.test(now) || !isCalendarDate(now)) {
     return badRequest(c, "now must be a valid YYYY-MM-DD calendar date");
   }
   if (now < date) return badRequest(c, "now must not be before the birth date");
   const result = ageOn(date, now);
-  return c.json({ data: { ...result, engine_version: ENGINE_VERSION } });
+  return c.json({ data: { ...result, engine_version: ENGINE_VERSION }, meta: { as_of: now } });
 });
 
 // ---------------------------------------------------------------------------

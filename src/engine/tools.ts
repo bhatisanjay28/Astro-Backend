@@ -5,39 +5,15 @@
  * flagged verified:false pending Jyotishi review (P11).
  */
 import { navamshaSignIndex, type PlanetPosition, SIGNS } from "./kundli";
-
-// ---------------------------------------------------------------------------
-// Chaldean numerology shared base (same table as calculators.ts)
-// ---------------------------------------------------------------------------
-
-const CHALDEAN: Record<string, number> = {
-  A: 1,
-  B: 2,
-  C: 3,
-  D: 4,
-  E: 5,
-  F: 8,
-  G: 3,
-  H: 5,
-  I: 1,
-  J: 1,
-  K: 2,
-  L: 3,
-  M: 4,
-  N: 5,
-  O: 7,
-  P: 8,
-  Q: 1,
-  R: 2,
-  S: 3,
-  T: 4,
-  U: 6,
-  V: 6,
-  W: 6,
-  X: 5,
-  Y: 1,
-  Z: 7,
-};
+import { RASHI_LORDS } from "./matching-data";
+import {
+  CHALDEAN,
+  LO_SHU_POSITIONS,
+  MASTER_NUMBERS,
+  NUMBER_LORDS,
+  NUMBER_MATRIX,
+  PYTHAGOREAN,
+} from "./numerology-data";
 
 export function digitalRoot(n: number): number {
   while (n > 9) {
@@ -63,8 +39,6 @@ export function nameNumber(name: string): { sum: number; root: number; letters: 
 // Lo Shu Grid (Tier 2): digits of DDMMYYYY placed on the classical 3×3 map
 // [4 9 2 / 3 5 7 / 8 1 6]; 0s are dropped (no Lo Shu position).
 // ---------------------------------------------------------------------------
-
-const LO_SHU_POSITIONS = [4, 9, 2, 3, 5, 7, 8, 1, 6];
 
 /** The 8 classical Lo Shu lines (research/lo-shu-grid.md §3.3): complete when
  *  all three numbers are present, broken when any is missing. */
@@ -167,24 +141,12 @@ export const KARAKA_SCHEME =
  *  ishta-devata.md §3): the highest-degree occupant of the 12th sign from the
  *  Karakamsha (AK's navamsha sign) in D9, else that sign's lord; the planet
  *  then maps to a deity. Stable core mappings are used outright; disputed
- *  rows (Mars/Saturn/Rahu — schools disagree) are flagged with alternates.
- *  The deity answer is real but the TABLE still awaits Jyotishi sign-off
- *  (P11), so verified:false is kept. */
-const SIGN_LORDS = [
-  "Mars", // Aries
-  "Venus", // Taurus
-  "Mercury", // Gemini
-  "Moon", // Cancer
-  "Sun", // Leo
-  "Mercury", // Virgo
-  "Venus", // Libra
-  "Mars", // Scorpio (co-lord Ketu — noted in the derivation)
-  "Jupiter", // Sagittarius
-  "Saturn", // Capricorn
-  "Saturn", // Aquarius (co-lord Rahu — noted in the derivation)
-  "Jupiter", // Pisces
-];
-
+ *  rows are flagged with alternatives. P11 specialist review is pending. */
+// The default table follows the Vyotish reading in D-QB08. Kartikeya (Skanda)
+// is the Mars association in both Rao references. Jupiter and Saturn examples
+// show why the traditions must be attributed separately.
+// https://www.vedische-astrologie-schule.de/index_htm_files/Jaimini%20Sutras%20gegliedert.pdf#page=26
+// https://www.vedicastrologer.org/classes/book1-for-CD.pdf#page=12
 const DEITY_TABLE: Record<string, { deity: string; disputed: boolean; alternates: string[] }> = {
   Sun: { deity: "Shiva", disputed: false, alternates: ["Sri Rama"] },
   Moon: {
@@ -192,13 +154,17 @@ const DEITY_TABLE: Record<string, { deity: string; disputed: boolean; alternates
     disputed: false,
     alternates: ["Lalita", "Saraswati", "Sri Krishna"],
   },
-  Mars: { deity: "Hanuman", disputed: true, alternates: ["Kartikeya", "Narasimha", "Rudra"] },
+  Mars: { deity: "Kartikeya", disputed: true, alternates: ["Narasimha"] },
   Mercury: { deity: "Vishnu", disputed: false, alternates: ["Narayana"] },
-  Jupiter: { deity: "Vishnu", disputed: false, alternates: ["Hayagriva", "Dattatreya"] },
+  Jupiter: {
+    deity: "Vishnu",
+    disputed: true,
+    alternates: ["Sambashiva", "Indra", "Hayagriva", "Dattatreya"],
+  },
   Venus: { deity: "Lakshmi", disputed: false, alternates: ["Parvati"] },
   Saturn: { deity: "Vishnu", disputed: true, alternates: ["Brahma", "Mahakala/Bhairava"] },
   Rahu: { deity: "Durga", disputed: true, alternates: ["Narasimha", "Kali"] },
-  Ketu: { deity: "Ganesha", disputed: false, alternates: [] },
+  Ketu: { deity: "Ganesha", disputed: false, alternates: ["Kartikeya"] },
 };
 
 export function ishtaDevata(positions: PlanetPosition[]): {
@@ -238,7 +204,7 @@ export function ishtaDevata(positions: PlanetPosition[]): {
     indicating = occupants[0]!.planet;
     source = "highest-degree occupant of the 12th from Karakamsha (D9)";
   } else {
-    indicating = SIGN_LORDS[jivanmuktaIdx] ?? "Mars";
+    indicating = RASHI_LORDS[jivanmuktaIdx] ?? "Mars";
     source = `lord of the 12th from Karakamsha (${jivanmuktaSign} is empty in D9)${
       jivanmuktaIdx === 7 ? "; some lineages use the co-lord Ketu (→ Ganesha)" : ""
     }${jivanmuktaIdx === 10 ? "; some lineages use the co-lord Rahu" : ""}`;
@@ -448,12 +414,23 @@ function keywordGame(
       .map((l, i) => `${l}${row[i]}`)
       .join(" ")}`,
   ];
+  const initialRow = row;
+  // Splitting carries can expand a row indefinitely. Keep the existing result
+  // for games that finish within bounds, then use one digit per sum.
+  let reduceCarries = false;
   while (row.length > 2) {
+    if (!reduceCarries && (row.length > 12 || folds.length > 50)) {
+      reduceCarries = true;
+      row = initialRow;
+      folds.length = 1;
+      steps.length = 1;
+    }
     const next: number[] = [];
     for (let i = 0; i < row.length - 1; i++) {
       const sum = row[i]! + row[i + 1]!;
       // two-digit sums split into separate digits (documented fold rule)
-      if (sum > 9) next.push(Math.floor(sum / 10), sum % 10);
+      if (reduceCarries) next.push(digitalRoot(sum));
+      else if (sum > 9) next.push(Math.floor(sum / 10), sum % 10);
       else next.push(sum);
     }
     row = next;
@@ -508,34 +485,6 @@ export function friendshipCompatibility(
 // Numerology suite (Tier 2)
 // ---------------------------------------------------------------------------
 
-/** Number → classical planetary lord (1 Sun … 9 Mars). */
-const NUMBER_LORDS = [
-  "Sun",
-  "Moon",
-  "Jupiter",
-  "Rahu",
-  "Mercury",
-  "Venus",
-  "Ketu",
-  "Saturn",
-  "Mars",
-] as const;
-
-/** Consensus friend/neutral/enemy matrix (research/vedic-numerology.md §3.5,
- *  the stable core across sources). Epic 14 QN-02 replaces the planet-level
- *  friendship heuristic with this number-level table. */
-const NUMBER_MATRIX: Record<number, { friends: number[]; neutral: number[]; enemies: number[] }> = {
-  1: { friends: [2, 3, 5, 9], neutral: [4, 7], enemies: [6, 8] },
-  2: { friends: [1, 3, 5], neutral: [6, 7, 9], enemies: [4, 8] },
-  3: { friends: [1, 2, 9], neutral: [4, 7, 8], enemies: [5, 6] },
-  4: { friends: [5, 6, 8], neutral: [3], enemies: [1, 2, 9] },
-  5: { friends: [1, 2, 3, 4, 6], neutral: [7, 8, 9], enemies: [] },
-  6: { friends: [4, 5, 8], neutral: [2, 9], enemies: [1, 3] },
-  7: { friends: [4, 5, 6], neutral: [2, 3, 8, 9], enemies: [] },
-  8: { friends: [4, 5, 6], neutral: [3], enemies: [1, 2, 9] },
-  9: { friends: [1, 3, 5], neutral: [4, 6, 7], enemies: [8] },
-};
-
 function matrixFriends(n: number): number[] {
   return NUMBER_MATRIX[n]?.friends ?? [];
 }
@@ -574,6 +523,8 @@ export function vehicleLuckyNumber(dateISO: string): {
 
 export interface PlateAnalysis {
   plate: string;
+  format: "state" | "bharat_series" | null;
+  registration_year_suffix: string | null;
   state_code: string | null;
   rto_code: string | null;
   series_letters: string | null;
@@ -605,15 +556,19 @@ function digitSum(text: string): number {
 
 export function vehiclePlateAnalyser(plate: string, dateISO: string): PlateAnalysis {
   const compact = plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  // Indian plates: <state 2 letters><RTO 1-2 digits><series letters><number digits>
-  const m = /^([A-Z]{2})(\d{1,2})?([A-Z]{0,3})(\d{1,6})$/.exec(compact);
-  const stateCode = m?.[1] ?? null;
-  const rtoCode = m?.[2] ?? null;
-  const series = m?.[3] || null;
-  const numberPortion = m?.[4] ?? null;
+  const state = /^([A-Z]{2})(\d{1,2})?([A-Z]{0,3})(\d{1,6})$/.exec(compact);
+  // Gazette G.S.R. 594(E), rule 50(8): YY BH, a serial from 0001 to
+  // 9999 and one or two letters excluding I and O.
+  // https://egazette.gov.in/WriteReadData/2021/229283.pdf#page=4
+  const bharat = /^(\d{2})BH((?!0000)\d{4})([A-HJ-NP-Z]{1,2})$/.exec(compact);
+  const format = bharat ? "bharat_series" : state ? "state" : null;
+  const stateCode = state?.[1] ?? null;
+  const rtoCode = state?.[2] ?? null;
+  const series = bharat?.[3] ?? (state?.[3] || null);
+  const numberPortion = bharat?.[2] ?? state?.[4] ?? null;
 
-  // School A — digits of the unique number portion only (fall back to all digits).
-  const aDigits = numberPortion ?? compact.replace(/[A-Z]/g, "");
+  // School A reads the serial number. On a BH plate the year is header data.
+  const aDigits = numberPortion ?? "";
   const aValue = digitSum(aDigits);
   // School B — Chaldean letters + every digit on the plate.
   const bValue = chaldeanLetterSum(compact) + digitSum(compact);
@@ -645,11 +600,11 @@ export function vehiclePlateAnalyser(plate: string, dateISO: string): PlateAnaly
   const aRoot = digitalRoot(aValue);
   const bRoot = digitalRoot(bValue);
 
-  // Unparseable plate: no verdict arithmetic on a plate that doesn't match the
-  // standard Indian format — report the failure honestly instead.
-  if (!m) {
+  if (!format) {
     return {
       plate,
+      format: null,
+      registration_year_suffix: null,
       state_code: null,
       rto_code: null,
       series_letters: null,
@@ -659,7 +614,7 @@ export function vehiclePlateAnalyser(plate: string, dateISO: string): PlateAnaly
       school_b: null,
       verdict: "Unparseable",
       verdict_reasons: [
-        "Plate does not match the standard Indian format (e.g. DL 8C AF 1234) — enter <state 2 letters><RTO digits><series letters><number>",
+        "Use an Indian plate format such as DL 8C AF 1234 for state registrations or 24 BH 0045 A for Bharat series.",
       ],
       digit_clash_warnings: [],
     };
@@ -695,6 +650,8 @@ export function vehiclePlateAnalyser(plate: string, dateISO: string): PlateAnaly
 
   return {
     plate,
+    format,
+    registration_year_suffix: bharat?.[1] ?? null,
     state_code: stateCode,
     rto_code: rtoCode,
     series_letters: series,
@@ -839,6 +796,33 @@ export function nameNumerology(name: string): {
   };
 }
 
+/** Pythagorean Expression Number, retaining master numbers at each reduction. */
+export function pythagoreanExpression(name: string) {
+  const reduce = (sum: number) => {
+    while (sum > 9 && !MASTER_NUMBERS.has(sum)) sum = digitSum(String(sum));
+    return sum;
+  };
+  const letterValues = (part: string) =>
+    Array.from(part.toUpperCase().replace(/[^A-Z]/g, ""), (letter) => ({
+      letter,
+      value: PYTHAGOREAN[letter]!,
+    }));
+  const words = name.split(/\s+/).map((word) => {
+    const sum = letterValues(word).reduce((total, entry) => total + entry.value, 0);
+    return { word, sum, root: reduce(sum) };
+  });
+  const sum = words.reduce((total, word) => total + word.root, 0);
+  const expression = reduce(sum);
+  return {
+    system: "pythagorean",
+    sum,
+    expression,
+    master: MASTER_NUMBERS.has(expression),
+    words,
+    letters: letterValues(name),
+  };
+}
+
 /** Name compatibility (Tier 2) — combined Chaldean roots + traditional
  *  planet-lord band (Epic 14 D-QF10: bands come from the consensus
  *  friend/enemy matrix, not an invented scale). */
@@ -891,38 +875,39 @@ export function ageOn(
   if (Number.isNaN(birth.getTime()) || Number.isNaN(now.getTime())) {
     throw new Error("invalid_date");
   }
-  let y = now.getUTCFullYear() - birth.getUTCFullYear();
-  let m = now.getUTCMonth() - birth.getUTCMonth();
-  let d = now.getUTCDate() - birth.getUTCDate();
-  if (d < 0) {
-    m--;
-    // UTC-only arithmetic: day 0 of the current month = last day of the prior month
-    const prevMonthDays = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0),
-    ).getUTCDate();
-    d += prevMonthDays;
-  }
-  if (m < 0) {
-    y--;
-    m += 12;
-  }
-  // Next birthday: the first occurrence of birth month/day strictly after now.
-  let nbYear = now.getUTCFullYear();
-  const nb = new Date(Date.UTC(nbYear, birth.getUTCMonth(), birth.getUTCDate()));
-  if (nb.getTime() <= now.getTime()) nb.setUTCFullYear(++nbYear);
-  // Feb-29 birthdays: Mar-1 anchor on non-leap years (Date.UTC normalises 29→Mar 1).
+  const targetYear = now.getUTCFullYear();
+  const anniversary = (year: number) => {
+    const day = new Date(birth);
+    // Start from the original birth date each time. February 29 rolls to
+    // March 1 in common years and returns to February 29 in leap years.
+    day.setUTCFullYear(year);
+    return day;
+  };
+  const thisYear = anniversary(targetYear);
+  const anchor = thisYear > now ? anniversary(targetYear - 1) : thisYear;
+  const nb = thisYear > now ? thisYear : anniversary(targetYear + 1);
+  const years = anchor.getUTCFullYear() - birth.getUTCFullYear();
+  const months =
+    (targetYear - anchor.getUTCFullYear()) * 12 +
+    now.getUTCMonth() -
+    anchor.getUTCMonth() -
+    Number(now.getUTCDate() < anchor.getUTCDate());
+  const monthAnchor = new Date(anchor);
+  monthAnchor.setUTCMonth(anchor.getUTCMonth() + months + 1, 0);
+  monthAnchor.setUTCDate(Math.min(anchor.getUTCDate(), monthAnchor.getUTCDate()));
+  const days = (now.getTime() - monthAnchor.getTime()) / 86_400_000;
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const daysUntil = Math.round((nb.getTime() - now.getTime()) / 86400000);
   return {
-    years: y,
-    months: m,
-    days: d,
+    years,
+    months,
+    days,
     total_days: Math.floor((now.getTime() - birth.getTime()) / 86400000),
     total_weeks: Math.floor((now.getTime() - birth.getTime()) / (86400000 * 7)),
     total_hours: Math.floor((now.getTime() - birth.getTime()) / 3600000),
     day_of_week: WEEKDAYS[birth.getUTCDay()] ?? "—",
     next_birthday: {
-      date: nb.toISOString().slice(0, 10),
+      date: nb.toISOString().split("T")[0]!,
       days_until: daysUntil,
       weekday: WEEKDAYS[nb.getUTCDay()] ?? "—",
     },

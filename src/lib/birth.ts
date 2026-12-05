@@ -1,15 +1,24 @@
 /** Shared birth-input validation and IANA wall-clock resolution. */
 
+import { civilDateInZone, isCivilDate } from "../engine/civil-date";
+
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** True when dateISO is a real calendar day (2025-02-30 is not). */
 export function isCalendarDate(dateISO: string): boolean {
-  if (!DATE_RE.test(dateISO)) return false;
-  const [y, m, d] = dateISO.split("-").map(Number);
-  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return false;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  return isCivilDate(dateISO);
+}
+
+/** Date-only forms use the user's civil day, with UTC for callers without a zone. */
+export function birthDateProblem(date: string, timezone = "UTC"): string | null {
+  try {
+    return date > civilDateInZone(new Date(), timezone)
+      ? "Enter a birth date that is today or earlier"
+      : null;
+  } catch {
+    return "Enter a valid time zone for the birth date";
+  }
 }
 
 export interface BirthSpec {

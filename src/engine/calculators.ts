@@ -6,6 +6,8 @@ import * as Astronomy from "astronomy-engine";
 import { elongation, moonSiderealLon, sunSiderealLon, sunTropicalLon } from "./bodies";
 import { nakshatraOf, signOf } from "./kundli";
 import { RASHI_LORDS } from "./matching";
+import { CHALDEAN, MASTER_NUMBERS, NUMBER_LORDS } from "./numerology-data";
+import { digitalRoot } from "./tools";
 
 const SIGNS_TROPICAL = [
   "Aries",
@@ -204,45 +206,6 @@ export function rashiAndNakshatra(birth: Date): {
   return { rashi: sign.sign, rashiIndex: sign.signIndex, ...naks };
 }
 
-/** Chaldean numerology letter values (traditional Vedic numerology uses Chaldean). */
-const CHALDEAN: Record<string, number> = {
-  A: 1,
-  B: 2,
-  C: 3,
-  D: 4,
-  E: 5,
-  F: 8,
-  G: 3,
-  H: 5,
-  I: 1,
-  J: 1,
-  K: 2,
-  L: 3,
-  M: 4,
-  N: 5,
-  O: 7,
-  P: 8,
-  Q: 1,
-  R: 2,
-  S: 3,
-  T: 4,
-  U: 6,
-  V: 6,
-  W: 6,
-  X: 5,
-  Y: 1,
-  Z: 7,
-};
-
-function digitalRoot(n: number): number {
-  while (n > 9) {
-    n = String(n)
-      .split("")
-      .reduce((a, c) => a + Number(c), 0);
-  }
-  return n;
-}
-
 export function numerology(
   dateISO: string,
   name: string,
@@ -262,22 +225,6 @@ export function numerology(
   return { mulank, destiny, name_number: digitalRoot(nameSum) };
 }
 
-/**
- * Vedic numerology lords 1–9 (Chaldean; Rahu/Ketu — Indian sites never use
- * Uranus/Neptune). Verified across bhagyank.in, AstroTalk, GaneshaSpeaks.
- */
-const NUMBER_LORDS = [
-  "Sun",
-  "Moon",
-  "Jupiter",
-  "Rahu",
-  "Mercury",
-  "Venus",
-  "Ketu",
-  "Saturn",
-  "Mars",
-] as const;
-
 /** Bhagyank (destiny) + Mulank (psychic) from a full DOB, compound sum surfaced. */
 export function destinyNumber(dateISO: string): {
   destiny: number;
@@ -296,7 +243,7 @@ export function destinyNumber(dateISO: string): {
     destiny,
     destiny_sum: sum,
     // Master totals {11,22,33} shown as compound + root (GaneshaSpeaks superset display)
-    master: sum === 11 || sum === 22 || sum === 33,
+    master: MASTER_NUMBERS.has(sum),
     mulank,
     destiny_lord: NUMBER_LORDS[destiny - 1] ?? "Sun",
     mulank_lord: NUMBER_LORDS[mulank - 1] ?? "Sun",

@@ -1,0 +1,273 @@
+{
+  "swissVersion": "2.10.03",
+  "swissSettings": "SWIEPH, apparent geocentric, Lahiri sidereal mode 1, mean node; whole-sign ascendant",
+  "horizonsSettings": "Earth center observer 500@399; quantity 31 apparent ecliptic-of-date; order Sun, Moon, Saturn",
+  "cases": [
+    {
+      "label": "Delhi",
+      "utc": "1990-05-15T09:00:00.000Z",
+      "latitude": 28.635833333333334,
+      "longitude": 77.22444444444444,
+      "zone": "Asia/Kolkata",
+      "sidereal": [
+        30.549775970531545, 271.893713085276, 324.5152068139548, 14.302287795862354,
+        75.79230516626771, 348.9499443930313, 271.525708528596, 287.6199629324772
+      ],
+      "tropical": [54.27557785625542, 295.6195149709999, 295.25151041431985],
+      "ascendant": 151.91898607562288,
+      "horizons": [54.2755655, 295.6195136, 295.2515022],
+      "nasaPhases": {
+        "prev_new_moon": "1990-04-25T04:27:00Z",
+        "next_new_moon": "1990-05-24T11:47:00Z",
+        "prev_full_moon": "1990-05-09T19:31:00Z",
+        "next_full_moon": "1990-06-08T11:01:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "1990-04-25T04:27:00Z",
+        "next_new_moon": "1990-05-24T11:47:00Z",
+        "prev_full_moon": "1990-05-09T19:31:00Z",
+        "next_full_moon": "1990-06-08T11:01:00Z"
+      }
+    },
+    {
+      "label": "Tromsø midnight sun",
+      "utc": "2020-06-20T22:00:00.000Z",
+      "latitude": 69.64888888888889,
+      "longitude": 18.955,
+      "zone": "Europe/Oslo",
+      "sidereal": [
+        65.87258050642903, 61.553777777707694, 331.4487027138629, 80.35389587893526,
+        271.02035865676487, 41.57107202641609, 276.55760045971715, 64.9971395075135
+      ],
+      "tropical": [90.01081973949194, 85.69201701077058, 300.69583969278005],
+      "ascendant": 24.840138654835084,
+      "horizons": [90.0108046, 85.6919761, 300.6958221],
+      "nasaPhases": {
+        "prev_new_moon": "2020-05-22T17:39:00Z",
+        "next_new_moon": "2020-06-21T06:41:00Z",
+        "prev_full_moon": "2020-06-05T19:12:00Z",
+        "next_full_moon": "2020-07-05T04:44:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "2020-05-22T17:39:00Z",
+        "next_new_moon": "2020-06-21T06:41:00Z",
+        "prev_full_moon": "2020-06-05T19:12:00Z",
+        "next_full_moon": "2020-07-05T04:44:00Z"
+      }
+    },
+    {
+      "label": "Sun sidereal ingress before",
+      "utc": "2020-04-13T14:53:00.000Z",
+      "latitude": 28.635833333333334,
+      "longitude": 77.22444444444444,
+      "zone": "Asia/Kolkata",
+      "sidereal": [
+        359.9999732737511, 254.072937647083, 285.4552737286006, 339.77169669496897,
+        271.633655320619, 44.22034009854012, 277.20985210131613, 68.61630851822805
+      ],
+      "tropical": [24.13541581978197, 278.20838019311384, 301.345294647347],
+      "ascendant": 201.70014786968255,
+      "horizons": [24.1354005, 278.2083394, 301.3452732],
+      "nasaPhases": {
+        "prev_new_moon": "2020-03-24T09:28:00Z",
+        "next_new_moon": "2020-04-23T02:26:00Z",
+        "prev_full_moon": "2020-04-08T02:35:00Z",
+        "next_full_moon": "2020-05-07T10:45:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "2020-03-24T09:28:00Z",
+        "next_new_moon": "2020-04-23T02:26:00Z",
+        "prev_full_moon": "2020-04-08T02:35:00Z",
+        "next_full_moon": "2020-05-07T10:45:00Z"
+      }
+    },
+    {
+      "label": "Sun sidereal ingress after",
+      "utc": "2020-04-13T14:54:00.000Z",
+      "latitude": 28.635833333333334,
+      "longitude": 77.22444444444444,
+      "zone": "Asia/Kolkata",
+      "sidereal": [
+        0.0006535993982509582, 254.08208846597222, 285.45575630376726, 339.772840016076,
+        271.6337195656427, 44.220880930830894, 277.20988259726437, 68.61627171824958
+      ],
+      "tropical": [24.136096187306492, 278.21753105388046, 301.34532518517256],
+      "ascendant": 201.91384847810707,
+      "horizons": [24.1360808, 278.2174903, 301.3453037],
+      "nasaPhases": {
+        "prev_new_moon": "2020-03-24T09:28:00Z",
+        "next_new_moon": "2020-04-23T02:26:00Z",
+        "prev_full_moon": "2020-04-08T02:35:00Z",
+        "next_full_moon": "2020-05-07T10:45:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "2020-03-24T09:28:00Z",
+        "next_new_moon": "2020-04-23T02:26:00Z",
+        "prev_full_moon": "2020-04-08T02:35:00Z",
+        "next_full_moon": "2020-05-07T10:45:00Z"
+      }
+    },
+    {
+      "label": "Moon nakshatra ingress before",
+      "utc": "2000-01-01T13:03:00.000Z",
+      "latitude": 28.635833333333334,
+      "longitude": 77.22444444444444,
+      "zone": "Asia/Kolkata",
+      "sidereal": [
+        256.56029476494166, 199.9963190566394, 304.1440140552247, 248.1041440151287,
+        1.401650107458182, 217.7654608268419, 16.541568380865467, 101.18510517006911
+      ],
+      "tropical": [280.4135190192317, 223.8495433109295, 40.394792635155575],
+      "ascendant": 90.04838693653923,
+      "horizons": [280.4135095, 223.8495781, 40.3947658],
+      "nasaPhases": {
+        "prev_new_moon": "1999-12-07T22:32:00Z",
+        "next_new_moon": "2000-01-06T18:14:00Z",
+        "prev_full_moon": "1999-12-22T17:31:00Z",
+        "next_full_moon": "2000-01-21T04:40:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "1999-12-07T22:32:00Z",
+        "next_new_moon": "2000-01-06T18:14:00Z",
+        "prev_full_moon": "1999-12-22T17:31:00Z",
+        "next_full_moon": "2000-01-21T04:40:00Z"
+      }
+    },
+    {
+      "label": "Moon nakshatra ingress after",
+      "utc": "2000-01-01T13:04:00.000Z",
+      "latitude": 28.635833333333334,
+      "longitude": 77.22444444444444,
+      "zone": "Asia/Kolkata",
+      "sidereal": [
+        256.56100267977814, 200.0046626622246, 304.1445526900625, 248.10522488153833,
+        1.4016784891574712, 217.766300446167, 16.541554557992132, 101.18506837006359
+      ],
+      "tropical": [280.41422696227596, 223.85788694472245, 40.39477884048995],
+      "ascendant": 90.26285263505088,
+      "horizons": [280.4142175, 223.8579218, 40.394752],
+      "nasaPhases": {
+        "prev_new_moon": "1999-12-07T22:32:00Z",
+        "next_new_moon": "2000-01-06T18:14:00Z",
+        "prev_full_moon": "1999-12-22T17:31:00Z",
+        "next_full_moon": "2000-01-21T04:40:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "1999-12-07T22:32:00Z",
+        "next_new_moon": "2000-01-06T18:14:00Z",
+        "prev_full_moon": "1999-12-22T17:31:00Z",
+        "next_full_moon": "2000-01-21T04:40:00Z"
+      }
+    },
+    {
+      "label": "Sydney leap-day midnight",
+      "utc": "2020-02-28T13:00:00.000Z",
+      "latitude": -33.87,
+      "longitude": 151.21,
+      "zone": "Australia/Sydney",
+      "sidereal": [
+        315.26692686507255, 8.593769987375236, 254.17678647538563, 310.1322187933736,
+        265.14056975615216, 359.6714050768311, 273.88762598935455, 71.00510653745064
+      ],
+      "tropical": [339.4010691232828, 32.72791224558547, 298.0217682475648],
+      "ascendant": 227.29204254659223,
+      "horizons": [339.4010534, 32.7278734, 298.0217464],
+      "nasaPhases": {
+        "prev_new_moon": "2020-02-23T15:32:00Z",
+        "next_new_moon": "2020-03-24T09:28:00Z",
+        "prev_full_moon": "2020-02-09T07:33:00Z",
+        "next_full_moon": "2020-03-09T17:48:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "2020-02-23T15:32:00Z",
+        "next_new_moon": "2020-03-24T09:28:00Z",
+        "prev_full_moon": "2020-02-09T07:33:00Z",
+        "next_full_moon": "2020-03-09T17:48:00Z"
+      }
+    },
+    {
+      "label": "Adelaide DST fold in a half-hour zone",
+      "utc": "2024-04-06T17:20:00.000Z",
+      "latitude": -34.93,
+      "longitude": 138.6,
+      "zone": "Australia/Adelaide",
+      "occurrence": "later",
+      "sidereal": [
+        353.19716987302945, 324.47598651688327, 317.26865099454136, 1.769172807420389,
+        24.40080255893332, 337.72736240152045, 320.03937161901587, 351.5605463356207
+      ],
+      "tropical": [17.39181031029559, 348.67062695414944, 344.2340120562821],
+      "ascendant": 305.9239736486502,
+      "horizons": [17.3917985, 348.6706331, 344.2339895],
+      "nasaPhases": {
+        "prev_new_moon": "2024-03-10T09:00:00Z",
+        "next_new_moon": "2024-04-08T18:21:00Z",
+        "prev_full_moon": "2024-03-25T07:00:00Z",
+        "next_full_moon": "2024-04-23T23:49:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "2024-03-10T09:00:00Z",
+        "next_new_moon": "2024-04-08T18:21:00Z",
+        "prev_full_moon": "2024-03-25T07:00:00Z",
+        "next_full_moon": "2024-04-23T23:49:00Z"
+      }
+    },
+    {
+      "label": "New York earlier DST fold",
+      "utc": "2024-11-03T05:30:00.000Z",
+      "latitude": 40.71,
+      "longitude": -74.01,
+      "zone": "America/New_York",
+      "occurrence": "earlier",
+      "sidereal": [
+        197.08499829280927, 215.88652163907844, 95.47091868276046, 216.38738335113675,
+        56.10761735591413, 235.57818631219888, 318.6229868820853, 340.4053650406961
+      ],
+      "tropical": [221.28824518379275, 240.08976853006192, 342.82623377306874],
+      "ascendant": 125.34850685193776,
+      "horizons": [221.2882338, 240.0897802, 342.8262151],
+      "nasaPhases": {
+        "prev_new_moon": "2024-11-01T12:47:00Z",
+        "next_new_moon": "2024-12-01T06:21:00Z",
+        "prev_full_moon": "2024-10-17T11:26:00Z",
+        "next_full_moon": "2024-11-15T21:29:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "2024-11-01T12:47:00Z",
+        "next_new_moon": "2024-12-01T06:21:00Z",
+        "prev_full_moon": "2024-10-17T11:26:00Z",
+        "next_full_moon": "2024-11-15T21:28:00Z"
+      }
+    },
+    {
+      "label": "Kolkata wartime offset",
+      "utc": "1943-06-30T17:30:00.000Z",
+      "latitude": 22.57,
+      "longitude": 88.36,
+      "zone": "Asia/Kolkata",
+      "sidereal": [
+        74.9751216470906, 54.948042607465005, 1.8747567375019596, 56.69351603194572,
+        96.89747243752677, 120.36355923106612, 55.9005500441296, 114.8779816729655
+      ],
+      "tropical": [98.03981871610812, 78.01273967648254, 78.96524711314713],
+      "ascendant": 335.29697076951527,
+      "horizons": [98.0397913, 78.0127115, 78.9652289],
+      "nasaPhases": {
+        "prev_new_moon": "1943-06-02T22:33:00Z",
+        "next_new_moon": "1943-07-02T12:44:00Z",
+        "prev_full_moon": "1943-06-18T05:14:00Z",
+        "next_full_moon": "1943-07-17T12:21:00Z"
+      },
+      "usnoPhases": {
+        "prev_new_moon": "1943-06-02T22:33:00Z",
+        "next_new_moon": "1943-07-02T12:44:00Z",
+        "prev_full_moon": "1943-06-18T05:14:00Z",
+        "next_full_moon": "1943-07-17T12:21:00Z"
+      }
+    }
+  ],
+  "moonPhaseSources": {
+    "nasa": "Fred Espenak, NASA GSFC, https://eclipse.gsfc.nasa.gov/phase/phases1901.html and https://eclipse.gsfc.nasa.gov/phase/phases2001.html",
+    "usno": "USNO Astronomical Applications Department, https://aa.usno.navy.mil/data/api"
+  }
+}

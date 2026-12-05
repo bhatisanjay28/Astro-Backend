@@ -1,0 +1,82 @@
+[
+  {
+    "year": 2022,
+    "from": 9,
+    "into": 10,
+    "drik": "2022-04-29T06:47:00Z",
+    "swiss": "2022-04-29T02:23:42.428Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2022"
+  },
+  {
+    "year": 2022,
+    "from": 10,
+    "into": 9,
+    "drik": "2022-07-12T04:57:00Z",
+    "swiss": "2022-07-12T09:18:01.12Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2022"
+  },
+  {
+    "year": 2023,
+    "from": 9,
+    "into": 10,
+    "drik": "2023-01-17T14:32:00Z",
+    "swiss": "2023-01-17T12:34:14.252Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2023"
+  },
+  {
+    "year": 2025,
+    "from": 10,
+    "into": 11,
+    "drik": "2025-03-29T17:31:00Z",
+    "swiss": "2025-03-29T16:15:09.682Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2025"
+  },
+  {
+    "year": 2027,
+    "from": 11,
+    "into": 0,
+    "drik": "2027-06-03T00:53:00Z",
+    "swiss": "2027-06-02T23:58:14.318Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2027"
+  },
+  {
+    "year": 2027,
+    "from": 0,
+    "into": 11,
+    "drik": "2027-10-20T00:35:00Z",
+    "swiss": "2027-10-20T01:42:09.235Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2027"
+  },
+  {
+    "year": 2028,
+    "from": 11,
+    "into": 0,
+    "drik": "2028-02-23T14:30:00Z",
+    "swiss": "2028-02-23T13:53:56.571Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2028"
+  },
+  {
+    "year": 2029,
+    "from": 0,
+    "into": 1,
+    "drik": "2029-08-08T07:49:00Z",
+    "swiss": "2029-08-08T07:02:00.028Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2029"
+  },
+  {
+    "year": 2029,
+    "from": 1,
+    "into": 0,
+    "drik": "2029-10-05T10:16:00Z",
+    "swiss": "2029-10-05T11:22:48.47Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2029"
+  },
+  {
+    "year": 2030,
+    "from": 0,
+    "into": 1,
+    "drik": "2030-04-17T04:05:00Z",
+    "swiss": "2030-04-17T03:37:47.54Z",
+    "source": "https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?time-format=24hour&year=2030"
+  }
+]
