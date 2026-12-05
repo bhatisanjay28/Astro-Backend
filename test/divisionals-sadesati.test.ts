@@ -96,7 +96,8 @@ describe("sadeSati (structural invariants, injected now)", () => {
     }
     expect(r.in_dhaiya).toBe(r.dhaiya_house !== null);
     expect(r.verified).toBe(false);
-    expect(r.note).toContain("P11");
+    expect(r.note).toContain("first entry to final exit");
+    expect(r.note).not.toContain("P11");
     if (r.in_sade_sati) {
       expect(r.current).toBeTruthy();
       expect(r.next).toBeTruthy();

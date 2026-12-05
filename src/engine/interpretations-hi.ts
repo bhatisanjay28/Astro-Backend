@@ -3,14 +3,11 @@
  * Interpretation shape, authored Hindi text (not literal translation),
  * Jyotish terminology consistent with the /hi pages' style guide.
  * Sign/graha/nakshatra names are converted here from the EN inputs the
- * engines pass, using the central tables in names.ts. All readings remain
- * `pending Jyotishi review (P11)` like their EN counterparts.
+ * engines pass, using the central tables in names.ts.
  */
 
 import type { Interpretation } from "./interpretations";
 import { NAKSHATRAS, NAKSHATRAS_HI, PLANETS_HI, SIGNS, SIGNS_HI } from "./names";
-
-const P11_NOTE = "व्याख्याएँ P11 तक ज्योतिषी-समीक्षित नहीं हैं (अनुसंधान अध्याय-संदर्भ देखें)";
 
 const signHi = (sign: string): string => {
   const i = SIGNS.indexOf(sign as (typeof SIGNS)[number]);
@@ -88,14 +85,14 @@ export function interpretRoot(root: number, label = "मूल अंक"): Inte
       verdict: "मास्टर नंबर से प्राप्त एकल अंक",
       meaning: "योग 9 से आगे बढ़कर एक अंक में लौटता है, इसलिए शास्त्रीय मूल-अंक के अर्थ लागू होते हैं।",
       guidance: [],
-      basis: `छलदेव अंकशास्त्र (अनुसंधान §3.1–3.3); ${P11_NOTE}`,
+      basis: "अंकशास्त्र में मास्टर नंबर की व्याख्या",
     };
   }
   return {
     verdict: `${label} ${root} — स्वामी ${m.lord}`,
     meaning: m.meaning,
     guidance: [`मुख्य विषय: ${m.keywords}।`],
-    basis: `छलदेव अंकशास्त्र, अनुसंधान §3; ${P11_NOTE}`,
+    basis: "मूल अंक का पारंपरिक अंकशास्त्रीय अर्थ",
   };
 }
 
@@ -134,7 +131,7 @@ export function interpretMoonPhase(phase: string): Interpretation {
     verdict: MOON_PHASE_HI[phase] ?? phase,
     meaning: MOON_PHASE_MEANINGS_HI[phase] ?? "मानक चंद्र-कला।",
     guidance: [],
-    basis: "पंचांग प्रथा; अनुसंधान §1.6",
+    basis: "सूर्य के सापेक्ष चंद्रमा की कला",
   };
 }
 
@@ -175,7 +172,7 @@ export function interpretSunSign(sign: string, element: string): Interpretation 
     meaning:
       `${SUN_SIGN_MEANINGS_HI[sign] ?? signHi(sign)} ${ELEMENT_MEANINGS_HI[element] ?? ""}`.trim(),
     guidance: [],
-    basis: "पाश्चात्य उष्णकटिबंधीय ज्योतिष; अनुसंधान §2.1",
+    basis: "सायन राशिचक्र में सूर्य की स्थिति",
   };
 }
 
@@ -217,7 +214,7 @@ export function interpretNakshatra(name: string, lord: string, pada: number): In
     verdict: `${hi}, पद ${pada}`,
     meaning: `जन्म ${hi} नक्षत्र में हुआ है — ${NAKSHATRA_MEANINGS_HI[name] ?? "एक शास्त्रीय चंद्र-मंडल"}। इसके स्वामी ${planetHi(lord)} जन्म से विंशोत्तरी दशा-क्रम को आकार देते हैं।`,
     guidance: [],
-    basis: `BPHS नक्षत्र-वर्णन; अनुसंधान §2.2; ${P11_NOTE}`,
+    basis: "जन्म के समय चंद्रमा का लाहिड़ी निरयन देशांतर",
   };
 }
 
@@ -229,7 +226,7 @@ export function interpretLagna(sign: string, lord: string): Interpretation {
     verdict: `${hi} लग्न (आरोही)`,
     meaning: `जन्म के समय ${hi} आरोही था — यह उपस्थिति, पहली छाप और पूरी कुंडली पढ़ने का दृष्टिकोण तय करता है; इसके स्वामी ${planetHi(lord)} कुंडली के प्रमुख स्वामी बनते हैं।`,
     guidance: [],
-    basis: `BPHS लग्न-अध्याय; अनुसंधान §2.3; ${P11_NOTE}`,
+    basis: "जन्म के समय पूर्वी क्षितिज पर उदित लाहिड़ी निरयन राशि",
   };
 }
 
@@ -278,7 +275,7 @@ export function interpretSadeSati(
             "शनि-काल में शास्त्रीय मार्गदर्शन नियमित दिनचर्या, सेवा और धैर्य को महत्व देता है; उपाय व्यक्तिगत/ज्योतिषी विषय हैं।",
           ]
         : [],
-    basis: `शास्त्रीय गोचर; अनुसंधान §4.1; समय-गणना P11 तक ज्योतिषी-समीक्षित नहीं`,
+    basis: "जन्म की चंद्र राशि के सापेक्ष शनि का निरयन गोचर",
   };
 }
 
@@ -297,7 +294,7 @@ export function interpretManglik(
       guidance: [
         "मिलान के समय कच्ची स्थिति और निवारण दोनों दिखाए जाएँ — दोनों कुंडलियों का पूरा संदर्भ मायने रखता है।",
       ],
-      basis: "शास्त्रीय निवारण नियम; अनुसंधान §4.3",
+      basis: "मेष, वृश्चिक और मकर में मंगल के लिए अपवाद",
     };
   }
   return {
@@ -310,7 +307,7 @@ export function interpretManglik(
           "परंपरा मांगलिक कुंडली का मिलान दूसरी मांगलिक कुंडली से करती है; भाव और दृष्टियों के अनुसार स्थिति की तीव्रता भिन्न होती है।",
         ]
       : [],
-    basis: "शास्त्रीय मंगल दोष नियम; अनुसंधान §4.3",
+    basis: "लग्न, चंद्रमा और शुक्र से पूर्ण-राशि भावों में मंगल की स्थिति",
   };
 }
 
@@ -358,7 +355,7 @@ export function interpretKaalSarp(
       verdict: "काल सर्प योग नहीं",
       meaning: `सातों ग्रह राहु–केतु अक्ष के एक ही ओर नहीं हैं। राहु ${rahuHouse}वें भाव में है।`,
       guidance: [],
-      basis: "सातों ग्रहों के पूर्ण घेराव की पद्धति",
+      basis: "मध्यम राहु–केतु अक्ष की एक ओर सातों शास्त्रीय ग्रहों की स्थिति",
     };
   }
   return {
@@ -366,7 +363,7 @@ export function interpretKaalSarp(
     meaning:
       `सातों ग्रह राहु–केतु अक्ष के एक ही ओर हैं। ${type ? (KAAL_SARP_TYPE_NOTES_HI[type] ?? "") : ""}`.trim(),
     guidance: ["आंशिक स्थितियाँ जानबूझकर योग नहीं मानी जातीं — हर ग्रह का अक्ष-पक्ष ग्रह-तालिका में देखें।"],
-    basis: "सातों ग्रहों के पूर्ण घेराव की पद्धति",
+    basis: "मध्यम राहु–केतु अक्ष की एक ओर सातों शास्त्रीय ग्रहों की स्थिति",
   };
 }
 
@@ -388,7 +385,7 @@ export function interpretAtmakaraka(planet: string): Interpretation {
     verdict: `आत्मकारक: ${planetHi(planet)}`,
     meaning: `अपनी राशि में सर्वाधिक अंश वाला ग्रह आत्मकारक (आत्म का सूचक) होता है — ${KARAKA_MEANINGS_HI[planet] ?? "मूल जीवन-विषय"}। इसकी नवांश राशि (कारकांश) जैमिनी पठन का आधार है।`,
     guidance: [],
-    basis: `जैमिनि सूत्र / BPHS कारकांश; अनुसंधान §4.4; ${P11_NOTE}`,
+    basis: "राशि के भीतर ग्रहों के अंशों पर आधारित जैमिनि की सात चर कारकों की पद्धति",
   };
 }
 
@@ -398,7 +395,7 @@ export function interpretIshtaDevata(deity: string, _source: string): Interpreta
     meaning:
       "शास्त्रीय 'कारकांश से बारहवें भाव' विधि से व्युत्पन्न। देवता-निर्धारण परंपराओं में भिन्नता होती है; विवादित स्थितियों में वैकल्पिक देवता भी सूचीबद्ध हैं।",
     guidance: [],
-    basis: "BPHS कारकांश फल, जैमिनि उपदेश सूत्र 1.2.72–79; अनुसंधान §4.5",
+    basis: "नवांश कुंडली में कारकांश से बारहवाँ भाव",
   };
 }
 
@@ -409,7 +406,7 @@ export function interpretCurrentDasha(lord: string, subLord: string): Interpreta
     verdict: `${planetHi(lord)} महादशा — ${planetHi(subLord)} अंतर्दशा`,
     meaning: `विंशोत्तरी काल एक ग्रह की थीम को महादशा-स्वामी की बड़ी थीम के भीतर परत करते हैं: ${KARAKA_MEANINGS_HI[lord] ?? planetHi(lord)} का काल अभी ${planetHi(subLord)} के अंतर्काल से रंगा है।`,
     guidance: [],
-    basis: "विंशोत्तरी प्रवेश; अनुसंधान §4.6",
+    basis: "जन्म के चंद्र नक्षत्र से शुरू होने वाला विंशोत्तरी दशा क्रम",
   };
 }
 
@@ -429,7 +426,7 @@ export function interpretLoShu(missing: number[], repeated: number[]): Interpret
     verdict: missing.length ? `लो शू ग्रिड में ${missing.length} संख्या अनुपस्थित` : "पूर्ण लो शू ग्रिड",
     meaning: `${missText}${repText}`,
     guidance: [],
-    basis: "लो शू / चीनी अंकशास्त्र, अनुसंधान §3.6",
+    basis: "पारंपरिक लो शू ग्रिड में जन्मतिथि के अंक",
   };
 }
 
@@ -441,7 +438,7 @@ export function interpretVehicle(verdict: string): Interpretation {
     meaning:
       "प्लेट दो पद्धतियों से पढ़ी जाती है — शुद्ध अंक-योग (पद्धति A) और छलदेव अक्षर+अंक योग (पद्धति B) — और आपके मूलांक/भाग्यांक से तुलना होती है। जहाँ दोनों पद्धतियाँ भिन्न हों, औसत निकालने के बजाय दोनों पठन दिखाए जाते हैं।",
     guidance: ["निर्णय सुझावात्मक हैं; पंजीकरण-बाध्यताएँ और व्यक्तिगत पसंद भी लागू होती हैं।"],
-    basis: "वाहन अंकशास्त्र, अनुसंधान §3.5",
+    basis: "वाहन नंबर और जन्मतिथि के अंकों की अंकशास्त्रीय तुलना",
   };
 }
 

@@ -142,7 +142,7 @@ matchRoute.post("/kundli/match", async (c) => {
         consent_note:
           "Birth details are used to calculate this request and are not stored by the application.",
         verification_note:
-          "This report uses the documented Vyotish Ashtakoota and Manglik rules. Scoring and cancellation rules vary across traditions. Specialist review is pending (P11).",
+          "This report uses Vyotish’s Ashtakoota scoring and Manglik rules. Scoring and cancellation rules vary across traditions.",
       },
     });
   } catch {

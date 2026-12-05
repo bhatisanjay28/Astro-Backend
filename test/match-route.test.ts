@@ -62,7 +62,8 @@ describe("POST /api/v1/kundli/match", () => {
     expect(json.data?.manglik.note).toContain("Manglik");
     expect(json.data?.engine_version).toMatch(/^1\./);
     expect(json.meta?.consent_note).toContain("not stored");
-    expect(json.meta?.verification_note).toContain("P11");
+    expect(json.meta?.verification_note).toContain("vary across traditions");
+    expect(json.meta?.verification_note).not.toContain("P11");
   });
 
   it("self-match gives the classical 28/36 identity", async () => {

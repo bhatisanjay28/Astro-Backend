@@ -333,7 +333,7 @@ export function sadeSati(natal: KundliInput, now: Date = new Date()): SadeSatiRe
     current,
     phase_windows: phaseWindowsOut,
     next,
-    note: "Sade Sati = Saturn transiting 12th/1st/2nd from natal Moon; window = first entry to final exit (mid-window retro dips stay inside the window, classical presentation). Phases 1–3 in transit order; phase_windows fold dips into the preceding phase. Dhaiya = Saturn 4th/8th from Moon, reported separately. Pending Jyotishi review (P11).",
+    note: "Sade Sati follows Saturn through the 12th, 1st and 2nd signs from your natal Moon. The window runs from first entry to final exit, including short pauses caused by retrograde motion. Dhaiya covers Saturn's transit through the 4th or 8th sign and is shown separately.",
     verified: false,
   };
 }

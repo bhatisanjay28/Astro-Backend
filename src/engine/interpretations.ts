@@ -5,7 +5,6 @@
  * research corpus (_bmad-output/calculators/research/*.md) and classical
  * sources. NO runtime LLM — every string here is fixed, so outputs are
  * reproducible and testable. Routes embed these under `interpretation`.
- * All astrological readings remain `pending Jyotishi review (P11)`.
  */
 
 export interface Interpretation {
@@ -15,7 +14,7 @@ export interface Interpretation {
   meaning: string;
   /** Practical next steps (0–3 bullets). */
   guidance: string[];
-  /** Classical / research basis. */
+  /** Public explanation of the method or tradition. */
   basis: string;
 }
 
@@ -84,14 +83,14 @@ export function interpretRoot(root: number, label = "Root number"): Interpretati
       verdict: "Master number reduced to a single digit",
       meaning: "The sum reduced past 9, so the classical root meanings apply to the reduced digit.",
       guidance: [],
-      basis: "Chaldean numerology (research §3.1–3.3); root table pending Jyotishi review (P11)",
+      basis: "Master-number interpretation in numerology",
     };
   }
   return {
     verdict: `${label} ${root} — ruled by ${m.lord}`,
     meaning: m.meaning,
     guidance: [`Key themes: ${m.keywords}.`],
-    basis: "Chaldean numerology research §3; interpretations pending Jyotishi review (P11)",
+    basis: "Traditional numerology meanings for the root number",
   };
 }
 
@@ -118,7 +117,7 @@ export function interpretMoonPhase(phase: string): Interpretation {
     verdict: phase,
     meaning: MOON_PHASE_MEANINGS[phase] ?? "Standard lunar phase.",
     guidance: [],
-    basis: "Panchang practice; research §1.6",
+    basis: "The Moon’s phase in its cycle relative to the Sun",
   };
 }
 
@@ -153,7 +152,7 @@ export function interpretSunSign(sign: string, element: string): Interpretation 
     verdict: `${sign} sun — ${element} sign`,
     meaning: `${SUN_SIGN_MEANINGS[sign] ?? sign} ${ELEMENT_MEANINGS[element] ?? ""}`.trim(),
     guidance: [],
-    basis: "Western tropical astrology; research §2.1",
+    basis: "The Sun’s position in the tropical zodiac",
   };
 }
 
@@ -192,7 +191,7 @@ export function interpretNakshatra(name: string, lord: string, pada: number): In
     verdict: `${name}, pada ${pada}`,
     meaning: `Birth falls in ${name} — ${NAKSHATRA_MEANINGS[name] ?? "a classical lunar mansion"}. Its lord ${lord} shapes the Vimshottari dasha sequence from birth.`,
     guidance: [],
-    basis: "BPHS nakshatra attributions; research §2.2",
+    basis: "The Moon’s Lahiri sidereal longitude at birth",
   };
 }
 
@@ -216,7 +215,7 @@ export function interpretLagna(sign: string, lord: string): Interpretation {
     verdict: `${sign} rising (Lagna)`,
     meaning: `The ascendant was rising in ${sign} at birth — it shapes appearance, first impressions and the lens the whole chart is read through; its lord ${lord} becomes the chart's primary ruler.`,
     guidance: [],
-    basis: "BPHS Lagna Adhyaya; research §2.3",
+    basis: "The Lahiri sidereal sign rising on the eastern horizon at birth",
   };
 }
 
@@ -266,7 +265,7 @@ export function interpretSadeSati(
             "Classical presentation favours steady routine, service and patience during Saturn periods; remedial choices are a personal/Jyotishi matter.",
           ]
         : [],
-    basis: "Classical Gochara; research §4.1; timing pending Jyotishi review (P11)",
+    basis: "Saturn’s sidereal transit relative to your natal Moon sign",
   };
 }
 
@@ -282,7 +281,7 @@ export function interpretManglik(
       guidance: [
         "Show the raw placement + cancellation together when matching; both charts' full context matters.",
       ],
-      basis: "Classical cancellation rules; research §4.3",
+      basis: "Mars sign exceptions for Aries, Scorpio and Capricorn",
     };
   }
   return {
@@ -295,7 +294,7 @@ export function interpretManglik(
           "Traditional practice matches a Manglik chart with another Manglik chart; the placement's strength varies by house and aspects.",
         ]
       : [],
-    basis: "Classical Mangal Dosha rules; research §4.3",
+    basis: "Whole-sign Mars placements from the ascendant, Moon and Venus",
   };
 }
 
@@ -324,7 +323,7 @@ export function interpretKaalSarp(
       verdict: "No Kaal Sarp Yoga",
       meaning: `The seven grahas do not all fall on one side of the Rahu–Ketu axis. Rahu is in house ${rahuHouse}.`,
       guidance: [],
-      basis: "Full seven-graha enclosure convention; research §4.2",
+      basis: "Full enclosure of the seven classical planets on one side of the mean Rahu–Ketu axis",
     };
   }
   return {
@@ -334,7 +333,7 @@ export function interpretKaalSarp(
     guidance: [
       "Partial patterns are deliberately not asserted — see the planet table for each graha's side of the axis.",
     ],
-    basis: "Full seven-graha enclosure convention; research §4.2",
+    basis: "Full enclosure of the seven classical planets on one side of the mean Rahu–Ketu axis",
   };
 }
 
@@ -354,7 +353,7 @@ export function interpretAtmakaraka(planet: string): Interpretation {
     verdict: `Atmakaraka: ${planet}`,
     meaning: `The planet with the highest degree in its sign is the soul significator (Atmakaraka) — ${KARAKA_MEANINGS[planet] ?? "the core life theme"}. Its navamsha sign (Karakamsha) anchors Jaimini readings.`,
     guidance: [],
-    basis: "Jaimini Sutras / BPHS Karakamsa; research §4.4",
+    basis: "Jaimini’s seven-karaka ranking by degrees within a sign",
   };
 }
 
@@ -363,7 +362,7 @@ export function interpretIshtaDevata(deity: string, source: string): Interpretat
     verdict: `Ishta Devata: ${deity}`,
     meaning: `Derived by the classical 12th-from-Karakamsha method — ${source}. Deity attribution varies between schools; where disputed, alternates are listed alongside.`,
     guidance: [],
-    basis: "BPHS Karakamsa Phala, Jaimini Upadesa Sutras 1.2.72–79; research §4.5",
+    basis: "The 12th house from Karakamsha in the Navamsha chart",
   };
 }
 
@@ -372,7 +371,7 @@ export function interpretCurrentDasha(lord: string, subLord: string): Interpreta
     verdict: `${lord} Mahadasha — ${subLord} Antardasha`,
     meaning: `Vimshottari periods layer a planet's theme inside the mahadasha lord's larger theme: ${KARAKA_MEANINGS[lord] ?? lord}'s period is currently coloured by ${subLord}'s sub-period.`,
     guidance: [],
-    basis: "Vimshottari Pravesha; research §4.6",
+    basis: "The Vimshottari sequence starts from the Moon’s birth nakshatra",
   };
 }
 
@@ -394,7 +393,7 @@ export function interpretLoShu(missing: number[], repeated: number[]): Interpret
       : "Complete Lo Shu grid",
     meaning: `${missText}${repText}`,
     guidance: [],
-    basis: "Lo Shu / Chinese numerology research §3.6",
+    basis: "Birth-date digits placed in the traditional Lo Shu grid",
   };
 }
 
@@ -404,6 +403,6 @@ export function interpretVehicle(verdict: string): Interpretation {
     meaning:
       "The plate is read by two schools — pure digit sum (School A) and Chaldean letter+digit sum (School B) — against your mulank/bhagyank. Where the schools disagree, both readings are shown rather than averaged.",
     guidance: ["Verdicts are advisory; registration constraints and personal preference apply."],
-    basis: "Vehicle numerology research §3.5",
+    basis: "Numerology comparison of the plate and birth-date numbers",
   };
 }

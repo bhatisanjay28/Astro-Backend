@@ -67,7 +67,8 @@ describe("tools engine", () => {
     expect(r.ishta_devata).toBeTruthy();
     expect(r.derivation_source).toContain("12th");
     expect(Array.isArray(r.alternates)).toBe(true);
-    expect(r.note).toContain("P11");
+    expect(r.note).toContain("Deity associations vary across schools");
+    expect(r.note).not.toContain("P11");
     expect(r.verified).toBe(false);
   });
 

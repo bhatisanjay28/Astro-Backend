@@ -85,6 +85,28 @@ const validationCases: Array<[string, Record<string, string>, Record<string, str
   ),
 ];
 
+test.each([
+  ...validationCases.map(([tool, input]) => [tool, input] as const),
+  ["vehicle-number", { date: birth.date }] as const,
+])("%s keeps editorial references out of English and Hindi results", async (tool, input) => {
+  const path = `/api/v1/calculators/${tool}`;
+  const internalCopy =
+    /\bP11\b|research\s*§|अनुसंधान\s*§|शोध\s*§|Jyotishi review|specialist review is pending|ज्योतिषी की समीक्षा|ज्योतिषी-समीक्षित/i;
+  for (const lang of ["en", "hi"]) {
+    const fields = { ...input, lang };
+    const legacy = await app.request(`${path}?${new URLSearchParams(fields)}`);
+    const browser = await app.request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fields),
+    });
+    expect(legacy.status, `${tool} ${lang} GET`).toBe(200);
+    expect(browser.status, `${tool} ${lang} POST`).toBe(200);
+    expect(await legacy.text(), `${tool} ${lang} GET`).not.toMatch(internalCopy);
+    expect(await browser.text(), `${tool} ${lang} POST`).not.toMatch(internalCopy);
+  }
+});
+
 test.each(validationCases)(
   "%s rejects incomplete or invalid JSON fields",
   async (tool, required, invalid) => {

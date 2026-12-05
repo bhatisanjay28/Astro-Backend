@@ -220,7 +220,7 @@ export function ishtaDevata(positions: PlanetPosition[]): {
     ishta_devata: entry.deity,
     alternates: entry.alternates,
     disputed: entry.disputed,
-    note: "Ishta Devata via the classical 12th-from-Karakamsha method (BPHS Karakamsa Phala; Jaimini Upadesa Sutras 1.2.72–79). Deity table differs between schools — disputed rows carry alternates; pending Jyotishi review (P11).",
+    note: "Ishta Devata is derived from the 12th house from Karakamsha. Deity associations vary across schools, so the result includes traditional alternatives where they differ.",
     verified: false,
   };
 }
@@ -298,7 +298,7 @@ export function kaalSarp(
     rahu_house: rahuHouse,
     type: present ? (KAAL_SARP_TYPES[rahuHouse - 1] ?? null) : null,
     planets: planetRows,
-    note: "All seven grahas hemmed within one Rahu–Ketu axis; type named by Rahu's house from the Lagna. The planet table shows each graha's side of the axis so a partial pattern is visible without being asserted as yoga. Partial Kaal Sarp is not asserted. Pending Jyotishi review (P11).",
+    note: "This method requires all seven classical planets to lie on one side of the Rahu–Ketu axis. The type comes from Rahu's house from the ascendant. The table shows each planet's side of the axis.",
     verified: false,
   };
 }
@@ -509,7 +509,7 @@ export function vehicleLuckyNumber(dateISO: string): {
     friendly_numbers: row.friends,
     neutral_numbers: row.neutral,
     enemy_numbers: row.enemies,
-    note: "Friendly/neutral/enemy plate numbers from the consensus number-lord matrix for your birth-day number. Pending Jyotishi review (P11).",
+    note: "The numerology table groups plate numbers by their traditional relationship to your birth-day number.",
   };
 }
 
