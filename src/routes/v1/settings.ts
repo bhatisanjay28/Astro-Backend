@@ -15,6 +15,7 @@ import {
   resolveEngineConfig,
 } from "../../engine/config";
 import type { AppEnv } from "../../env";
+import { fetchWithTimeout } from "../../lib/supabase";
 
 export const settingsRoute = new Hono<AppEnv>();
 
@@ -59,7 +60,7 @@ settingsRoute.get("/settings", async (c) => {
 
   let res: Response;
   try {
-    res = await fetch(`${supabaseUrl}/rest/v1/site_settings?${params.toString()}`, {
+    res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/site_settings?${params.toString()}`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
     });
   } catch {

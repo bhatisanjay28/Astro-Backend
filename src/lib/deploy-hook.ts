@@ -11,6 +11,8 @@
  * Contract: fire-and-forget — a hook failure is logged, never thrown (the
  * next push-triggered deploy catches up).
  */
+import { fetchWithTimeout } from "./supabase";
+
 export async function pingFrontendDeployHook(
   url: string | undefined,
   reason: {
@@ -32,11 +34,15 @@ export async function pingFrontendDeployHook(
               : reason.source === "learn_save"
                 ? { learn_save: true }
                 : { nav_save: true };
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      5_000,
+    );
     console.log(`[deploy-hook] pinged (${reason.source}): ${res.status}`);
   } catch (err) {
     console.error(`[deploy-hook] ping failed (${reason.source}):`, err);

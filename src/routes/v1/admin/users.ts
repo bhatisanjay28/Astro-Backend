@@ -20,10 +20,10 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnvWithAdmin } from "../../../env";
-import type { AdminContext } from "../../../lib/admin-auth";
+import { type AdminContext, invalidateAdminAuthCache } from "../../../lib/admin-auth";
 import { diffBeforeAfter, writeAudit } from "../../../lib/audit";
 import { ADMIN_ROLES, type AdminRole } from "../../../lib/rbac";
-import { rest, supabaseCreds } from "../../../lib/supabase";
+import { fetchWithTimeout, rest, supabaseCreds } from "../../../lib/supabase";
 
 type Env = AppEnvWithAdmin;
 
@@ -76,7 +76,7 @@ adminUsersRoute.get("/admin/users", async (c) => {
       creds,
       "admin_users?select=user_id,email,role,is_active,display_name,must_change_password,created_at&order=created_at.asc",
     ),
-    fetch(`${creds.url}/auth/v1/admin/users?per_page=200`, {
+    fetchWithTimeout(`${creds.url}/auth/v1/admin/users?per_page=200`, {
       headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}` },
     }),
   ]);
@@ -156,7 +156,7 @@ adminUsersRoute.post("/admin/users", async (c) => {
   }
 
   const tempPassword = generateTempPassword();
-  const createRes = await fetch(`${creds.url}/auth/v1/admin/users`, {
+  const createRes = await fetchWithTimeout(`${creds.url}/auth/v1/admin/users`, {
     method: "POST",
     headers: {
       apikey: creds.key,
@@ -281,7 +281,7 @@ adminUsersRoute.post("/admin/users/invite", async (c) => {
 
   // Supabase sends the invite email (accept link lets them set a password).
   // Requires project SMTP to be configured (Supabase built-in works at low volume).
-  const inviteRes = await fetch(`${creds.url}/auth/v1/admin/generate_link`, {
+  const inviteRes = await fetchWithTimeout(`${creds.url}/auth/v1/admin/generate_link`, {
     method: "POST",
     headers: {
       apikey: creds.key,
@@ -428,7 +428,7 @@ adminUsersRoute.patch("/admin/users/:id", async (c) => {
   // any confirmation email; the change is admin-asserted.
   let emailSyncedToAuth = false;
   if (newEmail !== undefined && newEmail !== String(before.email).toLowerCase()) {
-    const authEmailRes = await fetch(
+    const authEmailRes = await fetchWithTimeout(
       `${creds.url}/auth/v1/admin/users/${encodeURIComponent(targetId)}`,
       {
         method: "PUT",
@@ -485,15 +485,18 @@ adminUsersRoute.patch("/admin/users/:id", async (c) => {
   // in the audit row instead of swallowing the error.
   let banSynced = true;
   if (body.is_active !== undefined) {
-    const banRes = await fetch(`${creds.url}/auth/v1/admin/users/${encodeURIComponent(targetId)}`, {
-      method: "PUT",
-      headers: {
-        apikey: creds.key,
-        Authorization: `Bearer ${creds.key}`,
-        "Content-Type": "application/json",
+    const banRes = await fetchWithTimeout(
+      `${creds.url}/auth/v1/admin/users/${encodeURIComponent(targetId)}`,
+      {
+        method: "PUT",
+        headers: {
+          apikey: creds.key,
+          Authorization: `Bearer ${creds.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ban_duration: body.is_active ? "none" : "876000h" }),
       },
-      body: JSON.stringify({ ban_duration: body.is_active ? "none" : "876000h" }),
-    });
+    );
     if (!banRes.ok) {
       banSynced = false;
       console.error(
@@ -501,6 +504,9 @@ adminUsersRoute.patch("/admin/users/:id", async (c) => {
       );
     }
   }
+
+  // AUD-026: evict cached admin auth contexts for the modified user immediately.
+  await invalidateAdminAuthCache({ userId: targetId });
 
   const changes = diffBeforeAfter(
     before,

@@ -17,6 +17,7 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { fetchWithTimeout } from "../../lib/supabase";
 
 function badRequest(c: any, message: string, details?: unknown) {
   return c.json({ error: { code: "validation_error", message, details } }, 400);
@@ -32,7 +33,7 @@ function postgrestSafe(raw: string): string {
   }
   return out
     .trim()
-    .replace(/[,%()*]/g, " ")
+    .replace(/[,%()*\\]/g, " ")
     .trim();
 }
 
@@ -81,7 +82,7 @@ citiesRoute.get("/cities", async (c) => {
 
   let res: Response;
   try {
-    res = await fetch(`${supabaseUrl}/rest/v1/cities?${params.toString()}`, {
+    res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/cities?${params.toString()}`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
     });
   } catch {

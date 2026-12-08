@@ -15,6 +15,7 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { fetchWithTimeout } from "../../lib/supabase";
 
 function badRequest(c: any, message: string, details?: unknown) {
   return c.json({ error: { code: "validation_error", message, details } }, 400);
@@ -26,7 +27,7 @@ async function restGet<T>(
   path: string,
 ): Promise<{ ok: true; rows: T[] } | { ok: false }> {
   try {
-    const res = await fetch(`${url}/rest/v1/${path}`, {
+    const res = await fetchWithTimeout(`${url}/rest/v1/${path}`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
     });
     if (!res.ok) return { ok: false };
@@ -128,12 +129,13 @@ contentRoute.get("/content/home", async (c) => {
       price_per_minute: string | number | null;
       is_available: boolean;
       availability_label: string;
+      availability_label_hi?: string | null;
       accent: string;
       is_sample: boolean;
     }>(
       supabaseUrl,
       serviceKey,
-      "astrologers?is_active=eq.true&order=sort_order.asc&select=slug,name,title,title_hi,about,about_hi,expertise,languages,experience_years,price_per_minute,is_available,availability_label,accent,is_sample",
+      "astrologers?is_active=eq.true&order=sort_order.asc&select=slug,name,title,title_hi,about,about_hi,expertise,languages,experience_years,price_per_minute,is_available,availability_label,availability_label_hi,accent,is_sample",
     ),
     restGet<{
       slug: string;
@@ -193,6 +195,7 @@ contentRoute.get("/content/home", async (c) => {
         rate_per_min: a.price_per_minute === null ? null : Number(a.price_per_minute),
         is_available: a.is_available,
         availability_label: a.availability_label,
+        availability_label_hi: a.availability_label_hi ?? null,
         accent: a.accent,
         is_sample: a.is_sample,
       })),

@@ -33,7 +33,7 @@ export const adminCatalogRoute = new Hono<Env>();
 
 const ASTRO_COLUMNS =
   "id,slug,name,title,title_hi,photo_url,about,about_hi,expertise,languages,experience_years," +
-  "price_per_minute,session_types,availability_label,is_available,sort_order,accent,is_active," +
+  "price_per_minute,session_types,availability_label,availability_label_hi,is_available,sort_order,accent,is_active," +
   "is_sample,listing_consent_confirmed_at,deleted_at,created_at,updated_at";
 const PUJA_COLUMNS =
   "id,slug,name,name_hi,category,purpose,description,description_hi,samagri,includes,images," +
@@ -55,6 +55,7 @@ const ASTRO_FIELDS = [
   "price_per_minute",
   "is_available",
   "availability_label",
+  "availability_label_hi",
   "sort_order",
   "accent",
   "is_active",
@@ -187,6 +188,8 @@ function validateAstrologer(
   if (!isOptNum(input.sort_order)) push("sort_order", "sort_order must be ≥0");
   if (!isOptStr(input.availability_label, 80))
     push("availability_label", "availability_label must be ≤80 chars");
+  if (!isOptStr(input.availability_label_hi, 80))
+    push("availability_label_hi", "availability_label_hi must be ≤80 chars");
   if (
     input.accent !== undefined &&
     input.accent !== null &&

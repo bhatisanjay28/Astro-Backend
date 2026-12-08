@@ -9,6 +9,7 @@ import { observesMoonriseChaturthi, type PanchangLocation } from "../../engine/p
 import { createVratObserver, isVratRuleKind } from "../../engine/vrat-observances";
 import type { AppEnv } from "../../env";
 import { parsePanchangLocation } from "../../lib/panchang-location";
+import { fetchWithTimeout } from "../../lib/supabase";
 
 async function restGet<T>(
   url: string,
@@ -16,7 +17,7 @@ async function restGet<T>(
   path: string,
 ): Promise<{ ok: true; rows: T[] } | { ok: false }> {
   try {
-    const res = await fetch(`${url}/rest/v1/${path}`, {
+    const res = await fetchWithTimeout(`${url}/rest/v1/${path}`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
     });
     if (!res.ok) return { ok: false };
@@ -58,6 +59,7 @@ interface AstrologerRow {
   session_types: Array<{ type?: string; duration_min?: number }> | null;
   is_available: boolean;
   availability_label: string;
+  availability_label_hi?: string | null;
   is_sample: boolean;
 }
 
@@ -92,6 +94,7 @@ function astrologerJson(a: AstrologerRow) {
     session_types: a.session_types ?? [],
     is_available: a.is_available,
     availability_label: a.availability_label ?? "",
+    availability_label_hi: a.availability_label_hi ?? null,
     is_sample: a.is_sample,
   };
 }
@@ -121,7 +124,7 @@ directoryRoute.get("/astrologers", async (c) => {
   const rows = await restGet<AstrologerRow>(
     supabaseUrl,
     serviceKey,
-    "astrologers?is_active=eq.true&listing_consent_confirmed_at=not.is.null&deleted_at=is.null&order=sort_order.asc&select=slug,name,title,title_hi,about,about_hi,expertise,languages,experience_years,price_per_minute,session_types,is_available,availability_label,is_sample",
+    "astrologers?is_active=eq.true&listing_consent_confirmed_at=not.is.null&deleted_at=is.null&order=sort_order.asc&select=slug,name,title,title_hi,about,about_hi,expertise,languages,experience_years,price_per_minute,session_types,is_available,availability_label,availability_label_hi,is_sample",
   );
   if (!rows.ok) return failed(c, "Astrologer");
   return c.json({ data: { astrologers: rows.rows.map(astrologerJson) } });
@@ -135,7 +138,7 @@ directoryRoute.get("/astrologers/:slug", async (c) => {
   const rows = await restGet<AstrologerRow>(
     supabaseUrl,
     serviceKey,
-    `astrologers?is_active=eq.true&listing_consent_confirmed_at=not.is.null&deleted_at=is.null&slug=eq.${encodeURIComponent(slug)}&select=slug,name,title,title_hi,about,about_hi,expertise,languages,experience_years,price_per_minute,session_types,is_available,availability_label,is_sample`,
+    `astrologers?is_active=eq.true&listing_consent_confirmed_at=not.is.null&deleted_at=is.null&slug=eq.${encodeURIComponent(slug)}&select=slug,name,title,title_hi,about,about_hi,expertise,languages,experience_years,price_per_minute,session_types,is_available,availability_label,availability_label_hi,is_sample`,
   );
   if (!rows.ok) return failed(c, "Astrologer");
   const row = rows.rows[0];

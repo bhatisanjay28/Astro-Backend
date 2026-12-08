@@ -20,6 +20,11 @@
       "name": "CALCULATION_RATE_LIMIT",
       "namespace_id": "72013",
       "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "PUBLIC_GET_RATE_LIMIT",
+      "namespace_id": "72014",
+      "simple": { "limit": 240, "period": 60 }
     }
   ],
   // Unrestricted send_email: delivers to any recipient once the sending

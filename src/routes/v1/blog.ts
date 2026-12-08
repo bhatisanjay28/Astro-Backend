@@ -11,6 +11,7 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { safeQuery } from "../../lib/safe-query";
 import { rest, restList, type SupabaseCreds, supabaseCreds } from "../../lib/supabase";
 
 type Env = AppEnv;
@@ -75,9 +76,10 @@ blogRoute.get("/blog/posts", async (c) => {
   if (q.lang === "en" || q.lang === "hi") params.set("lang", `eq.${q.lang}`);
 
   if (q.q) {
-    // search across title + excerpt
-    const needle = encodeURIComponent(q.q.replace(/[(),*]/g, " ").trim());
-    if (needle) params.set("or", `(title.ilike.*${needle}*,excerpt.ilike.*${needle}*)`);
+    // search across title + excerpt (AUD-020: shared PostgREST-safe sanitization;
+    // URLSearchParams.toString() handles URL encoding once)
+    const cleaned = safeQuery(q.q);
+    if (cleaned) params.set("or", `(title.ilike.*${cleaned}*,excerpt.ilike.*${cleaned}*)`);
   }
 
   if (q.category) {

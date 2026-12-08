@@ -10,6 +10,8 @@ export type Bindings = {
   ENV?: string;
   ALLOW_LOCALHOST_CORS?: string;
   CALCULATION_RATE_LIMIT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  /** Edge rate-limit binding for DB-backed public GET groups (AUD-016). */
+  PUBLIC_GET_RATE_LIMIT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   /** local dev port for the Bun server (ignored on Workers) */
   PORT?: string;
   /** Supabase project URL — Epic 0.4 */

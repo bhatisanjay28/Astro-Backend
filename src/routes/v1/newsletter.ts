@@ -13,6 +13,7 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { fetchWithTimeout } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -76,7 +77,7 @@ newsletterRoute.post("/newsletter", async (c) => {
     );
   }
 
-  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY))) {
+  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY, c.env?.ENV))) {
     return c.json(captchaRequired(), 400);
   }
 
@@ -95,16 +96,27 @@ newsletterRoute.post("/newsletter", async (c) => {
     );
   }
 
-  const res = await fetch(`${supabaseUrl}/rest/v1/newsletter_subscribers?on_conflict=email`, {
-    method: "POST",
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=minimal",
-    },
-    body: JSON.stringify({ email, source, unsubscribed_at: null }),
-  });
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      `${supabaseUrl}/rest/v1/newsletter_subscribers?on_conflict=email`,
+      {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        },
+        body: JSON.stringify({ email, source, unsubscribed_at: null }),
+      },
+    );
+  } catch {
+    return c.json(
+      { error: { code: "internal_error", message: "Could not save subscription" } },
+      500,
+    );
+  }
 
   if (!res.ok) {
     return c.json(

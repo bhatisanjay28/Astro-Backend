@@ -5,6 +5,28 @@
  */
 export type SupabaseCreds = { url: string; key: string };
 
+/** Default timeout for upstream HTTP calls (Supabase REST/Auth, external APIs). */
+export const DEFAULT_UPSTREAM_TIMEOUT_MS = 10_000;
+
+/** Timeout for Supabase Storage object transfers (larger payloads than REST). */
+export const STORAGE_UPSTREAM_TIMEOUT_MS = 20_000;
+
+/**
+ * Bounded `fetch` wrapper (AUD-017): attaches `AbortSignal.timeout(timeoutMs)`
+ * unless the caller already passed an explicit signal, so a hung upstream
+ * cannot pin a Worker isolate or rate-limit slot until runtime expiry.
+ */
+export function fetchWithTimeout(
+  input: string | URL | Request,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_UPSTREAM_TIMEOUT_MS,
+): Promise<Response> {
+  return fetch(input, {
+    ...init,
+    signal: init.signal ?? AbortSignal.timeout(timeoutMs),
+  });
+}
+
 /**
  * Accepts any Hono context whose Bindings carry the Supabase vars (AppEnv and
  * AppEnvWithAdmin both qualify — structural, so admin routes pass their
@@ -19,13 +41,13 @@ export function supabaseCreds(c: {
   return { url: url.replace(/\/$/, ""), key };
 }
 
-/** PostgREST call with service-role auth already applied. */
+/** PostgREST call with service-role auth and default upstream timeout applied. */
 export function rest(
   creds: SupabaseCreds,
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  return fetch(`${creds.url}/rest/v1/${path}`, {
+  return fetchWithTimeout(`${creds.url}/rest/v1/${path}`, {
     ...init,
     headers: {
       apikey: creds.key,
@@ -70,12 +92,16 @@ export function storage(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  return fetch(`${creds.url}/storage/v1/${path}`, {
-    ...init,
-    headers: {
-      apikey: creds.key,
-      Authorization: `Bearer ${creds.key}`,
-      ...(init.headers ?? {}),
+  return fetchWithTimeout(
+    `${creds.url}/storage/v1/${path}`,
+    {
+      ...init,
+      headers: {
+        apikey: creds.key,
+        Authorization: `Bearer ${creds.key}`,
+        ...(init.headers ?? {}),
+      },
     },
-  });
+    STORAGE_UPSTREAM_TIMEOUT_MS,
+  );
 }

@@ -12,10 +12,11 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { onNewPublicRequest } from "../../lib/inbox-notify";
 import { parseValidatedPhone } from "../../lib/phone";
-import { supabaseCreds } from "../../lib/supabase";
+import { fetchWithTimeout, supabaseCreds } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAX_MESSAGE_LEN = 2000;
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_WINDOW = 5;
@@ -46,9 +47,13 @@ function personProblems(body: PersonBody, phone: string | null): string[] {
   const problems: string[] = [];
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
+  const message = typeof body.message === "string" ? body.message.trim() : "";
   if (name.length < 2 || name.length > 120) problems.push("name must be 2–120 characters");
   if (!phone) problems.push("phone must be a valid phone number");
   if (email && !EMAIL_RE.test(email)) problems.push("email must be a valid email address");
+  if (message.length > MAX_MESSAGE_LEN) {
+    problems.push(`message must be ${MAX_MESSAGE_LEN} characters or fewer`);
+  }
   return problems;
 }
 
@@ -97,7 +102,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
       400,
     );
   }
-  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY))) {
+  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY, c.env?.ENV))) {
     return c.json(captchaRequired(), 400);
   }
 
@@ -119,7 +124,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
   const p = personFields(body);
   let astrologerId: string | null = null;
   if (typeof body.astrologer_slug === "string" && body.astrologer_slug.trim()) {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `${supabaseUrl}/rest/v1/astrologers?slug=eq.${encodeURIComponent(body.astrologer_slug.trim())}&is_active=eq.true&deleted_at=is.null&select=id`,
       { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
     );
@@ -147,7 +152,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
     birth_details_consent: body.birth_details_consent === true,
     message: p.message,
   };
-  const res = await fetch(`${supabaseUrl}/rest/v1/consultation_requests`, {
+  const res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/consultation_requests`, {
     method: "POST",
     headers: {
       apikey: serviceKey,
@@ -236,7 +241,7 @@ requestsRoute.post("/requests/puja", async (c) => {
       400,
     );
   }
-  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY))) {
+  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY, c.env?.ENV))) {
     return c.json(captchaRequired(), 400);
   }
 
@@ -258,7 +263,7 @@ requestsRoute.post("/requests/puja", async (c) => {
   const p = personFields(body);
   let pujaId: string | null = null;
   if (typeof body.puja_slug === "string" && body.puja_slug.trim()) {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `${supabaseUrl}/rest/v1/pujas?slug=eq.${encodeURIComponent(body.puja_slug.trim())}&is_active=eq.true&deleted_at=is.null&select=id`,
       { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
     );
@@ -286,7 +291,7 @@ requestsRoute.post("/requests/puja", async (c) => {
         : null,
     message: p.message,
   };
-  const res = await fetch(`${supabaseUrl}/rest/v1/puja_requests`, {
+  const res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/puja_requests`, {
     method: "POST",
     headers: {
       apikey: serviceKey,

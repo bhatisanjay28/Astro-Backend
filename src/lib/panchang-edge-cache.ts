@@ -2,6 +2,7 @@ import { createMiddleware } from "hono/factory";
 import { isCivilDate } from "../engine/civil-date";
 import { ENGINE_VERSION } from "../engine/panchang";
 import type { AppEnv } from "../env";
+import { parsePanchangLocation } from "./panchang-location";
 
 interface EdgeCache {
   match(request: Request): Promise<Response | undefined>;
@@ -9,6 +10,12 @@ interface EdgeCache {
 }
 
 const worker = globalThis as typeof globalThis & { caches?: { default?: EdgeCache } };
+
+/** Quantize coordinates to 0.1° (~11 km) so nearby lat/lng calls share edge cache entries (AUD-015). */
+function quantizeCoord(n: number): string {
+  const rounded = Math.round(n * 10) / 10;
+  return (Object.is(rounded, -0) ? 0 : rounded).toFixed(1);
+}
 
 export const panchangEdgeCache = createMiddleware<AppEnv>(async (c, next) => {
   if (c.req.method !== "GET") return next();
@@ -27,21 +34,50 @@ export const panchangEdgeCache = createMiddleware<AppEnv>(async (c, next) => {
   const period = monthly ? "month" : "date";
   const date = url.searchParams.get(period);
   const lang = url.searchParams.get("lang");
+
   if (
-    !city ||
-    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(city) ||
     !date ||
     !isCivilDate(monthly ? date + "-01" : date) ||
-    (lang !== null && lang !== "en" && lang !== "hi") ||
-    [...url.searchParams.keys()].some(
-      (key) => !["city", period, "lang"].includes(key) || url.searchParams.getAll(key).length !== 1,
-    )
+    (lang !== null && lang !== "en" && lang !== "hi")
   ) {
     return next();
   }
 
-  url.search = "";
-  url.searchParams.set("city", city);
+  const keys = [...url.searchParams.keys()];
+  if (city !== null) {
+    if (
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(city) ||
+      keys.some(
+        (key) =>
+          !["city", period, "lang"].includes(key) || url.searchParams.getAll(key).length !== 1,
+      )
+    ) {
+      return next();
+    }
+    url.search = "";
+    url.searchParams.set("city", city);
+  } else {
+    const location = parsePanchangLocation(
+      url.searchParams.get("lat") ?? undefined,
+      url.searchParams.get("lng") ?? undefined,
+      url.searchParams.get("tz") ?? undefined,
+    );
+    if (
+      !location ||
+      keys.some(
+        (key) =>
+          !["lat", "lng", "tz", period, "lang"].includes(key) ||
+          url.searchParams.getAll(key).length !== 1,
+      )
+    ) {
+      return next();
+    }
+    url.search = "";
+    url.searchParams.set("lat", quantizeCoord(location.latitude));
+    url.searchParams.set("lng", quantizeCoord(location.longitude));
+    url.searchParams.set("tz", location.timezone);
+  }
+
   url.searchParams.set(period, date);
   url.searchParams.set("lang", lang ?? "en");
   url.searchParams.set("_vyotish_cache", `panchang-v1-${ENGINE_VERSION}`);

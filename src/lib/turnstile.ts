@@ -7,12 +7,28 @@
  * browser side only ever holds the public sitekey; siteverify runs here with
  * the caller IP (same fallback chain as the rate limiter in app.ts).
  */
+let warnedUnsetSecret = false;
+
+/** Test helper so warn-once assertions stay isolated across cases. */
+export function resetTurnstileWarnForTest(): void {
+  warnedUnsetSecret = false;
+}
+
 export function verifyTurnstile(
   token: unknown,
   ip: string,
   secret: string | undefined,
+  envName?: string,
 ): Promise<boolean> {
-  if (!secret) return Promise.resolve(true);
+  if (!secret) {
+    if (envName && envName !== "development" && !warnedUnsetSecret) {
+      warnedUnsetSecret = true;
+      console.warn(
+        `[turnstile] TURNSTILE_SECRET_KEY is unset in ENV=${envName}; bot verification is failing open`,
+      );
+    }
+    return Promise.resolve(true);
+  }
   if (typeof token !== "string" || token.length === 0) {
     return Promise.resolve(false);
   }

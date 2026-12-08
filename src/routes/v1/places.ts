@@ -23,6 +23,9 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { fetchWithTimeout } from "../../lib/supabase";
+
+const GOOGLE_UPSTREAM_TIMEOUT_MS = 5_000;
 
 export const placesRoute = new Hono<AppEnv>();
 
@@ -69,7 +72,7 @@ function cleanText(raw: string | undefined): string {
  * inject filters — spaces are fine. */
 function postgrestSafe(raw: string): string {
   return cleanText(raw)
-    .replace(/[,%()*]/g, " ")
+    .replace(/[,%()*\\]/g, " ")
     .trim();
 }
 
@@ -99,7 +102,7 @@ async function storePlace(
   if (!sc) return;
   try {
     const params = new URLSearchParams({ on_conflict: "place_id" });
-    await fetch(`${sc.url}/rest/v1/places?${params.toString()}`, {
+    await fetchWithTimeout(`${sc.url}/rest/v1/places?${params.toString()}`, {
       method: "POST",
       headers: {
         apikey: sc.key,
@@ -131,20 +134,24 @@ placesRoute.get("/places/autocomplete", async (c) => {
   const apiKey = c.env?.GOOGLE_PLACES_API_KEY;
   if (apiKey) {
     try {
-      const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": apiKey,
+      const res = await fetchWithTimeout(
+        "https://places.googleapis.com/v1/places:autocomplete",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+          },
+          body: JSON.stringify({
+            input: q,
+            languageCode: "en",
+            // locality-level results only — a birthplace is a city/town, not a street
+            includedPrimaryTypes: ["locality", "postal_town", "administrative_area_level_3"],
+            ...(session ? { sessionToken: session } : {}),
+          }),
         },
-        body: JSON.stringify({
-          input: q,
-          languageCode: "en",
-          // locality-level results only — a birthplace is a city/town, not a street
-          includedPrimaryTypes: ["locality", "postal_town", "administrative_area_level_3"],
-          ...(session ? { sessionToken: session } : {}),
-        }),
-      });
+        GOOGLE_UPSTREAM_TIMEOUT_MS,
+      );
       if (!res.ok) {
         return c.json(
           {
@@ -219,7 +226,7 @@ placesRoute.get("/places/autocomplete", async (c) => {
   });
   let res: Response;
   try {
-    res = await fetch(`${sc.url}/rest/v1/cities?${params.toString()}`, {
+    res = await fetchWithTimeout(`${sc.url}/rest/v1/cities?${params.toString()}`, {
       headers: { apikey: sc.key, Authorization: `Bearer ${sc.key}` },
     });
   } catch {
@@ -278,7 +285,7 @@ placesRoute.get("/places/resolve", async (c) => {
     });
     let res: Response;
     try {
-      res = await fetch(`${sc.url}/rest/v1/cities?${params.toString()}`, {
+      res = await fetchWithTimeout(`${sc.url}/rest/v1/cities?${params.toString()}`, {
         headers: { apikey: sc.key, Authorization: `Bearer ${sc.key}` },
       });
     } catch {
@@ -332,7 +339,7 @@ placesRoute.get("/places/resolve", async (c) => {
       limit: "1",
     });
     try {
-      const res = await fetch(`${sc.url}/rest/v1/places?${params.toString()}`, {
+      const res = await fetchWithTimeout(`${sc.url}/rest/v1/places?${params.toString()}`, {
         headers: { apikey: sc.key, Authorization: `Bearer ${sc.key}` },
       });
       if (res.ok) {
@@ -384,7 +391,7 @@ placesRoute.get("/places/resolve", async (c) => {
     );
   }
   try {
-    const detailsRes = await fetch(
+    const detailsRes = await fetchWithTimeout(
       `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=en`,
       {
         headers: {
@@ -392,6 +399,7 @@ placesRoute.get("/places/resolve", async (c) => {
           "X-Goog-FieldMask": "location,formattedAddress,addressComponents",
         },
       },
+      GOOGLE_UPSTREAM_TIMEOUT_MS,
     );
     if (!detailsRes.ok) {
       return c.json(
@@ -427,8 +435,10 @@ placesRoute.get("/places/resolve", async (c) => {
     const countryComp = part("country");
     const country = countryComp?.longText ?? null;
     const countryCode = countryComp?.shortText ?? null;
-    const tzRes = await fetch(
+    const tzRes = await fetchWithTimeout(
       `https://maps.googleapis.com/maps/api/timezone/json?location=${lat},${lng}&timestamp=${Math.floor(Date.now() / 1000)}&key=${apiKey}`,
+      undefined,
+      GOOGLE_UPSTREAM_TIMEOUT_MS,
     );
     if (!tzRes.ok) {
       return c.json({ error: { code: "upstream_error", message: "Timezone lookup failed." } }, 502);

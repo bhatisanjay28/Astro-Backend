@@ -158,6 +158,29 @@ horoscopeRoute.get("/horoscope", async (c) => {
     return list[0]?.date_key ?? null;
   };
 
+  // fixed page strings for this lang — kicked off in parallel with the
+  // horoscope lookup (AUD-014; fail-soft: missing blocks → absent keys)
+  const blocksPromise: Promise<Record<string, unknown>> = (async () => {
+    try {
+      const params = new URLSearchParams({
+        block_key: `in.(${BLOCK_KEYS.join(",")})`,
+        lang: `eq.${lang}`,
+        status: "eq.published",
+        select: "block_key,payload",
+      });
+      const res = await rest(creds, `content_blocks?${params.toString()}`);
+      if (res.ok) {
+        const blockRows = (await res.json()) as Array<{ block_key: string; payload: unknown }>;
+        return Object.fromEntries(
+          blockRows.map((b) => [b.block_key.replace("horoscope.", ""), b.payload]),
+        );
+      }
+    } catch {
+      // blocks are enhancement chrome — a lookup miss must not fail the payload
+    }
+    return {};
+  })();
+
   let rows: HoroscopeRow[];
   // the date_key the response reports — the CONTENT's own key, not the
   // requested one (they differ only on the stale rung)
@@ -181,28 +204,22 @@ horoscopeRoute.get("/horoscope", async (c) => {
       stale = rows.length > 0;
     }
   } catch {
+    void blocksPromise;
     return c.json({ error: { code: "internal_error", message: "Content lookup failed" } }, 500);
   }
 
-  // fixed page strings for this lang (fail-soft: missing blocks → absent keys)
-  let blocks: Record<string, unknown> = {};
-  try {
-    const params = new URLSearchParams({
-      block_key: `in.(${BLOCK_KEYS.join(",")})`,
-      lang: `eq.${lang}`,
-      status: "eq.published",
-      select: "block_key,payload",
-    });
-    const res = await rest(creds, `content_blocks?${params.toString()}`);
-    if (res.ok) {
-      const blockRows = (await res.json()) as Array<{ block_key: string; payload: unknown }>;
-      blocks = Object.fromEntries(
-        blockRows.map((b) => [b.block_key.replace("horoscope.", ""), b.payload]),
-      );
-    }
-  } catch {
-    // blocks are enhancement chrome — a lookup miss must not fail the payload
-  }
+  const blocks = await blocksPromise;
+
+  // AUD-014: horoscopes publish once per IST day; cache fresh responses for
+  // 5m (+ 10m SWR) and stale/empty fallback responses briefly so recovery
+  // stays prompt while still absorbing traffic spikes. Error paths keep
+  // `no-store` set at handler entry.
+  c.header(
+    "Cache-Control",
+    !stale && rows.length > 0
+      ? "public, max-age=300, stale-while-revalidate=600"
+      : "public, max-age=60",
+  );
 
   const payloadRows = rows.filter((r) => r.payload);
   return c.json({

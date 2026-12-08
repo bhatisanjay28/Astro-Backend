@@ -25,6 +25,8 @@ const WINDOWS: Record<string, WindowConfig> = {
   "/api/v1/places/resolve": { limit: 60, seconds: 60 },
 };
 
+const PUBLIC_GET_WINDOW: WindowConfig = { limit: 240, seconds: 60 };
+
 const hits = new Map<string, { count: number; windowStart: number }>();
 
 // occasional sweep so the Map cannot grow unbounded
@@ -36,10 +38,13 @@ function sweep(now: number): void {
   const allWindows = WINDOWS as Record<string, WindowConfig | undefined>;
   const adminWindows = ADMIN_WINDOWS as Record<string, WindowConfig | undefined>;
   for (const [key, v] of hits) {
-    // key shape: "<windows-scope>|<id>" — scope is the path (IP buckets) or
-    // the admin bucket name (per-user buckets).
+    // key shape: "<windows-scope>|<id>" — scope is the path (IP buckets),
+    // the admin bucket name (per-user buckets), or "public-get:<group>".
     const scope = key.split("|")[0] ?? "";
-    const cfg = allWindows[scope] ?? adminWindows[scope];
+    const cfg =
+      allWindows[scope] ??
+      adminWindows[scope] ??
+      (scope.startsWith("public-get:") ? PUBLIC_GET_WINDOW : undefined);
     if (!cfg || now - v.windowStart > cfg.seconds * 1000) hits.delete(key);
   }
 }
@@ -91,4 +96,26 @@ export function rateLimitExceeded(path: string, ip: string, env: Record<string, 
   }
   entry.count += 1;
   return entry.count > cfg.limit;
+}
+
+/**
+ * Per-isolate fallback limiter for DB-backed public GET groups (AUD-016) when
+ * Cloudflare's PUBLIC_GET_RATE_LIMIT edge binding is not attached.
+ */
+export function publicGetRateLimitExceeded(
+  group: string,
+  ip: string,
+  env: Record<string, unknown>,
+): boolean {
+  if (!group || env.RATE_LIMIT_DISABLED) return false;
+  const now = Date.now();
+  sweep(now);
+  const key = `public-get:${group}|${ip}`;
+  const entry = hits.get(key);
+  if (!entry || now - entry.windowStart > PUBLIC_GET_WINDOW.seconds * 1000) {
+    hits.set(key, { count: 1, windowStart: now });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > PUBLIC_GET_WINDOW.limit;
 }

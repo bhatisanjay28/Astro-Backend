@@ -177,6 +177,8 @@ function buildAlerts(
   return alerts;
 }
 
+const ALERT_RETENTION_DAYS = 30;
+
 async function writeAlerts(creds: SupabaseCreds, alerts: AlertRow[]): Promise<void> {
   if (alerts.length === 0) return;
   const res = await rest(creds, "horoscope_alerts", {
@@ -184,6 +186,44 @@ async function writeAlerts(creds: SupabaseCreds, alerts: AlertRow[]): Promise<vo
     body: JSON.stringify(alerts.map((a) => ({ kind: a.kind, detail: a.detail }))),
   });
   if (!res.ok) console.error(`[watchdog] alert insert failed: ${res.status}`);
+}
+
+/** AUD-028: stamp resolved_at on open alerts whose failure condition has cleared. */
+async function resolveClearedAlerts(
+  creds: SupabaseCreds,
+  kinds: Array<AlertRow["kind"]>,
+  now: Date,
+): Promise<void> {
+  if (kinds.length === 0) return;
+  try {
+    const res = await rest(
+      creds,
+      `horoscope_alerts?resolved_at=is.null&kind=in.(${kinds.join(",")})`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ resolved_at: now.toISOString() }),
+      },
+    );
+    if (!res.ok) console.error(`[watchdog] alert resolve failed: ${res.status}`);
+  } catch (err) {
+    console.error("[watchdog] alert resolve error:", err);
+  }
+}
+
+/** AUD-028: prune resolved alert rows older than 30 days to keep table size bounded. */
+async function pruneResolvedAlerts(creds: SupabaseCreds, now: Date): Promise<void> {
+  try {
+    const cutoff = new Date(now.getTime() - ALERT_RETENTION_DAYS * 86_400_000).toISOString();
+    const res = await rest(
+      creds,
+      `horoscope_alerts?resolved_at=not.is.null&resolved_at=lt.${encodeURIComponent(cutoff)}`,
+      { method: "DELETE" },
+    );
+    if (!res.ok) console.error(`[watchdog] alert prune failed: ${res.status}`);
+  } catch (err) {
+    console.error("[watchdog] alert prune error:", err);
+  }
 }
 
 /** Optional email — no SEND_EMAIL binding / ALERT_EMAIL_TO → silently skipped. */
@@ -227,11 +267,16 @@ export async function runHoroscopeWatchdog(
   }
   const creds: SupabaseCreds = { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY };
   try {
-    const expected = expectedKeys(new Date());
-    const pre = await evaluateLive(creds, expected, new Date());
+    const now = new Date();
+    const expected = expectedKeys(now);
+    const pre = await evaluateLive(creds, expected, now);
     outcome.pre = pre.state;
     outcome.preNeedsRepair = pre.state.needsRepair;
-    if (!pre.state.needsRepair) return outcome;
+    if (!pre.state.needsRepair) {
+      await resolveClearedAlerts(creds, ["content_missing", "run_failed"], now);
+      await pruneResolvedAlerts(creds, now);
+      return outcome;
+    }
 
     console.warn(`[watchdog] unhealthy: ${pre.state.reasons.join("; ")}`);
     if (generate) {
@@ -244,19 +289,28 @@ export async function runHoroscopeWatchdog(
       }
     }
 
-    const post = generate ? await evaluateLive(creds, expected, new Date()) : pre;
+    const postNow = new Date();
+    const post = generate ? await evaluateLive(creds, expected, postNow) : pre;
     outcome.post = post.state;
     if (!post.state.needsRepair) {
       outcome.healed = true;
+      await resolveClearedAlerts(creds, ["content_missing", "run_failed"], postNow);
+      await pruneResolvedAlerts(creds, postNow);
       console.log("[watchdog] horoscope content and generation are healthy after repair");
       return outcome;
     }
+
+    const clearedKinds: Array<AlertRow["kind"]> = [];
+    if (post.state.missing.length === 0) clearedKinds.push("content_missing");
+    if (!post.state.failedRun && !post.state.staleRun) clearedKinds.push("run_failed");
+    await resolveClearedAlerts(creds, clearedKinds, postNow);
 
     const alerts = buildAlerts(post.state, expected, post.counts, post.lastRun);
     await writeAlerts(creds, alerts);
     await sendAlertEmail(env, alerts, post.state).catch((err) =>
       console.error("[watchdog] alert email failed:", err),
     );
+    await pruneResolvedAlerts(creds, postNow);
     outcome.alerted = alerts.length > 0;
     return outcome;
   } catch (err) {

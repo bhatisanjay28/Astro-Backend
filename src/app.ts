@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env";
 import { panchangEdgeCache } from "./lib/panchang-edge-cache";
-import { rateLimitExceeded } from "./lib/rate-limit";
+import { publicGetRateLimitExceeded, rateLimitExceeded } from "./lib/rate-limit";
 import { apiRoute } from "./routes/api";
 import { healthRoute } from "./routes/health";
 import { v1Route } from "./routes/v1";
@@ -62,14 +62,36 @@ app.use("/api/*", async (c, next) => {
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
 });
 
+/** DB-backed public GET endpoint groups covered by PUBLIC_GET_RATE_LIMIT (AUD-016). */
+const PUBLIC_GET_GROUPS: ReadonlyArray<readonly [string, string]> = [
+  ["/api/v1/horoscope", "horoscope"],
+  ["/api/v1/blog", "blog"],
+  ["/api/v1/cities", "cities"],
+  ["/api/v1/compatibility", "compatibility"],
+  ["/api/v1/learn", "learn"],
+  ["/api/v1/content", "content"],
+  ["/api/v1/settings", "settings"],
+  ["/api/v1/astrologers", "directory"],
+  ["/api/v1/pujas", "directory"],
+  ["/api/v1/festivals", "directory"],
+];
+
+function publicGetGroup(method: string, path: string): string | null {
+  if (method !== "GET") return null;
+  for (const [prefix, group] of PUBLIC_GET_GROUPS) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) return group;
+  }
+  return null;
+}
+
 /**
- * Best-effort rate limiting on abuse-prone POST endpoints (Epic 7.2):
- * login brute-force, newsletter and booking-request spam. Per-isolate in
- * Workers; volumetric defence stays with Cloudflare WAF (owner keys).
+ * Edge + per-isolate rate limiting across calculation routes, DB-backed public
+ * GET groups (AUD-016), and abuse-prone POST endpoints (Epic 7.2).
  */
 app.use("/api/*", async (c, next) => {
   const ip = c.req.header("cf-connecting-ip") ?? "local";
   const path = c.req.path.replace(/\/+$/, "");
+  const envObj = (c.env ?? {}) as Record<string, unknown>;
   const calculation =
     /^(?:\/api\/v1\/(?:panchang(?:\/month)?|kundli(?:\/match)?|muhurat\/[^/]+|calculators\/[^/]+))$/.test(
       path,
@@ -82,7 +104,19 @@ app.use("/api/*", async (c, next) => {
     c.header("X-RateLimit-Window", "60");
     edgeLimited = !(await limiter.limit({ key: `${path}:${ip}` })).success;
   }
-  if (edgeLimited || rateLimitExceeded(path, ip, (c.env ?? {}) as Record<string, unknown>)) {
+  const getGroup = !calculation ? publicGetGroup(c.req.method, path) : null;
+  if (getGroup && !c.env?.RATE_LIMIT_DISABLED) {
+    const publicLimiter = c.env?.PUBLIC_GET_RATE_LIMIT;
+    if (publicLimiter) {
+      // Matches PUBLIC_GET_RATE_LIMIT in wrangler.jsonc (240 req / 60s per group).
+      c.header("X-RateLimit-Limit", "240");
+      c.header("X-RateLimit-Window", "60");
+      edgeLimited = !(await publicLimiter.limit({ key: `${getGroup}:${ip}` })).success;
+    } else {
+      edgeLimited = publicGetRateLimitExceeded(getGroup, ip, envObj);
+    }
+  }
+  if (edgeLimited || rateLimitExceeded(path, ip, envObj)) {
     c.header("Retry-After", "60");
     c.header("Cache-Control", "no-store");
     return c.json(

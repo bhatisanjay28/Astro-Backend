@@ -10,7 +10,7 @@
  * accepted because the underlying operation is already committed when we
  * audit, and the trail is reconstructed from console logs on the rare miss.
  */
-import type { SupabaseCreds } from "./supabase";
+import { fetchWithTimeout, type SupabaseCreds } from "./supabase";
 
 export type AuditEntry = {
   /** admin_users.user_id of the acting admin; null for system/anonymous */
@@ -26,7 +26,7 @@ export type AuditEntry = {
 
 export async function writeAudit(creds: SupabaseCreds, entry: AuditEntry): Promise<void> {
   try {
-    const res = await fetch(`${creds.url}/rest/v1/audit_log`, {
+    const res = await fetchWithTimeout(`${creds.url}/rest/v1/audit_log`, {
       method: "POST",
       headers: {
         apikey: creds.key,

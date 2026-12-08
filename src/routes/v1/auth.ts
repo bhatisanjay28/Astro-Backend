@@ -12,9 +12,9 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
-import { decodeJwtPayload } from "../../lib/admin-auth";
+import { decodeJwtPayload, invalidateAdminAuthCache } from "../../lib/admin-auth";
 import { writeAudit } from "../../lib/audit";
-import { rest } from "../../lib/supabase";
+import { fetchWithTimeout, rest } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
 type Env = AppEnv;
@@ -39,7 +39,7 @@ function creds(c: { env?: { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: s
 }
 
 async function grant(url: string, key: string, body: Record<string, unknown>): Promise<Response> {
-  return fetch(
+  return fetchWithTimeout(
     `${url}/auth/v1/token?grant_type=${body.refresh_token ? "refresh_token" : "password"}`,
     {
       method: "POST",
@@ -74,7 +74,7 @@ authRoute.post("/auth/login", async (c) => {
     );
   }
   const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "unknown";
-  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY))) {
+  if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY, c.env?.ENV))) {
     return c.json(captchaRequired(), 400);
   }
   const res = await grant(creds0.url, creds0.key, { email: body.email, password: body.password });
@@ -129,10 +129,11 @@ authRoute.post("/auth/logout", async (c) => {
       400,
     );
   }
-  const res = await fetch(`${creds0.url}/auth/v1/logout?scope=global`, {
+  const res = await fetchWithTimeout(`${creds0.url}/auth/v1/logout?scope=global`, {
     method: "POST",
     headers: { apikey: creds0.key, Authorization: `Bearer ${token}` },
   });
+  await invalidateAdminAuthCache({ supabaseUrl: creds0.url, token });
   if (res.ok || res.status === 401) {
     // 401 = token already invalid — signing out an expired session is fine.
     // Audit ONLY when Supabase validated the token: decoding the sub of an
@@ -200,7 +201,7 @@ authRoute.post("/auth/change-password", async (c) => {
     );
   }
 
-  const res = await fetch(`${creds0.url}/auth/v1/user`, {
+  const res = await fetchWithTimeout(`${creds0.url}/auth/v1/user`, {
     method: "PUT",
     headers: {
       apikey: creds0.key,
@@ -239,6 +240,9 @@ authRoute.post("/auth/change-password", async (c) => {
       entity: "auth",
       entity_id: actor,
     });
+    await invalidateAdminAuthCache({ supabaseUrl: creds0.url, token, userId: actor });
+  } else {
+    await invalidateAdminAuthCache({ supabaseUrl: creds0.url, token });
   }
   return c.json({ data: { ok: true } });
 });

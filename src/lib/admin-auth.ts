@@ -23,6 +23,7 @@ import type { Context, Next } from "hono";
 import type { AppEnv } from "../env";
 import { type AdminRateBucket, adminActionLimited } from "./rate-limit";
 import { type Capability, capabilitiesOf, roleCan } from "./rbac";
+import { fetchWithTimeout } from "./supabase";
 
 export type AdminRole = string;
 
@@ -62,6 +63,58 @@ type AdminUserRow = {
 /** Absolute cap on a presented access token's age (iat), in seconds: 12 h. */
 const MAX_TOKEN_AGE_SECONDS = 12 * 60 * 60;
 
+/**
+ * AUD-026: short isolate-scoped cache (45 s) for verified admin contexts keyed
+ * by SHA-256(supabaseUrl + token). WeakMap-keyed on globalThis.fetch so prod
+ * shares one map per Worker isolate while mocked fetch instances in tests are
+ * automatically isolated from one another.
+ */
+const ADMIN_CACHE_TTL_MS = 45_000;
+const ADMIN_CACHE_MAX_ENTRIES = 200;
+
+type CachedAdminEntry = { admin: AdminContext; expiresAt: number; userId: string };
+const adminCacheByFetch = new WeakMap<typeof fetch, Map<string, CachedAdminEntry>>();
+
+function getAdminCache(): Map<string, CachedAdminEntry> {
+  let cache = adminCacheByFetch.get(globalThis.fetch);
+  if (!cache) {
+    cache = new Map();
+    adminCacheByFetch.set(globalThis.fetch, cache);
+  }
+  return cache;
+}
+
+async function tokenCacheKey(supabaseUrl: string, token: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${supabaseUrl}\0${token}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Evict cached admin contexts on logout, password change, or user role/status
+ * edits (AUD-026). Calling without options clears the current isolate cache.
+ */
+export async function invalidateAdminAuthCache(opts?: {
+  supabaseUrl?: string;
+  token?: string;
+  userId?: string;
+}): Promise<void> {
+  const cache = adminCacheByFetch.get(globalThis.fetch);
+  if (!cache || cache.size === 0) return;
+  if (!opts || (!opts.token && !opts.userId)) {
+    cache.clear();
+    return;
+  }
+  if (opts.token && opts.supabaseUrl) {
+    cache.delete(await tokenCacheKey(opts.supabaseUrl, opts.token));
+  }
+  if (opts.userId) {
+    for (const [k, entry] of cache) {
+      if (entry.userId === opts.userId) cache.delete(k);
+    }
+  }
+}
+
 function unauthorized(c: Context, message: string) {
   return c.json({ error: { code: "unauthorized", message } }, 401);
 }
@@ -95,10 +148,19 @@ export async function resolveAdmin(
       reason: "invalid_token" | "expired_token" | "not_admin" | "deactivated" | "upstream";
     }
 > {
+  const cache = getAdminCache();
+  const cacheKey = await tokenCacheKey(supabaseUrl, token);
+  const nowMs = Date.now();
+  const hit = cache.get(cacheKey);
+  if (hit) {
+    if (hit.expiresAt > nowMs) return { ok: true, admin: hit.admin };
+    cache.delete(cacheKey);
+  }
+
   // 1. Identity — Supabase validates the token server-side.
   let res: Response;
   try {
-    res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    res = await fetchWithTimeout(`${supabaseUrl}/auth/v1/user`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${token}` },
     });
   } catch {
@@ -120,7 +182,7 @@ export async function resolveAdmin(
   // 3. Authorization — role row from admin_users (service-role read).
   let roleRes: Response;
   try {
-    roleRes = await fetch(
+    roleRes = await fetchWithTimeout(
       `${supabaseUrl}/rest/v1/admin_users?user_id=eq.${encodeURIComponent(user.id)}&select=user_id,email,role,is_active,display_name,must_change_password`,
       { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
     );
@@ -134,20 +196,42 @@ export async function resolveAdmin(
   if (!row) return { ok: false, reason: "not_admin" };
   if (row.is_active === false) return { ok: false, reason: "deactivated" };
 
-  return {
-    ok: true,
-    admin: {
-      userId: row.user_id,
-      email: row.email,
-      role: row.role,
-      display_name: row.display_name ?? null,
-      // the deactivated guard above already returned; anything past it is active
-      is_active: true,
-      must_change_password: row.must_change_password === true,
-      aal,
-      capabilities: capabilitiesOf(row.role),
-    },
+  const admin: AdminContext = {
+    userId: row.user_id,
+    email: row.email,
+    role: row.role,
+    display_name: row.display_name ?? null,
+    // the deactivated guard above already returned; anything past it is active
+    is_active: true,
+    must_change_password: row.must_change_password === true,
+    aal,
+    capabilities: capabilitiesOf(row.role),
   };
+
+  if (!admin.must_change_password) {
+    const resolvedAt = Date.now();
+    let expiresAt = resolvedAt + ADMIN_CACHE_TTL_MS;
+    if (typeof claims?.exp === "number") {
+      expiresAt = Math.min(expiresAt, claims.exp * 1000);
+    }
+    if (typeof claims?.iat === "number") {
+      expiresAt = Math.min(expiresAt, (claims.iat + MAX_TOKEN_AGE_SECONDS) * 1000);
+    }
+    if (expiresAt > resolvedAt) {
+      if (cache.size >= ADMIN_CACHE_MAX_ENTRIES) {
+        for (const [k, entry] of cache) {
+          if (entry.expiresAt <= resolvedAt) cache.delete(k);
+        }
+        if (cache.size >= ADMIN_CACHE_MAX_ENTRIES) {
+          const oldest = cache.keys().next().value;
+          if (oldest !== undefined) cache.delete(oldest);
+        }
+      }
+      cache.set(cacheKey, { admin, expiresAt, userId: admin.userId });
+    }
+  }
+
+  return { ok: true, admin };
 }
 
 type RequireAdminOptions = {
