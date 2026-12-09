@@ -13,7 +13,8 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { decodeJwtPayload, invalidateAdminAuthCache } from "../../lib/admin-auth";
-import { writeAudit } from "../../lib/audit";
+import { sha256Hex, writeAudit } from "../../lib/audit";
+import { clientIp } from "../../lib/client-ip";
 import { fetchWithTimeout, rest } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
@@ -57,11 +58,12 @@ authRoute.post("/auth/login", async (c) => {
       503,
     );
   }
-  const body = (await c.req.json().catch(() => ({}))) as {
-    email?: unknown;
-    password?: unknown;
-    turnstile_token?: unknown;
-  };
+  let body: { email?: unknown; password?: unknown; turnstile_token?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { code: "validation_error", message: "Body must be JSON" } }, 400);
+  }
   if (
     typeof body.email !== "string" ||
     typeof body.password !== "string" ||
@@ -73,18 +75,20 @@ authRoute.post("/auth/login", async (c) => {
       400,
     );
   }
-  const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "unknown";
+  const ip = clientIp((name) => c.req.header(name), c.env);
   if (!(await verifyTurnstile(body.turnstile_token, ip, c.env?.TURNSTILE_SECRET_KEY, c.env?.ENV))) {
     return c.json(captchaRequired(), 400);
   }
   const res = await grant(creds0.url, creds0.key, { email: body.email, password: body.password });
   const data = (await res.json().catch(() => ({}))) as SupabaseAuthResponse;
   if (!res.ok || !data.access_token) {
+    // Attempted email is stored hashed (AUD-027): the value is attacker-
+    // controlled, so the audit keeps correlation without plaintext PII.
     await writeAudit(creds0, {
       actor: null,
       action: "auth.login_failed",
       entity: "auth",
-      details: { email: body.email },
+      details: { email_sha256: await sha256Hex(body.email.trim().toLowerCase()) },
     });
     return c.json(
       { error: { code: "invalid_credentials", message: "Invalid email or password" } },
@@ -96,7 +100,7 @@ authRoute.post("/auth/login", async (c) => {
     action: "auth.login",
     entity: "auth",
     entity_id: data.user?.id ?? null,
-    details: { email: body.email },
+    details: { email_sha256: await sha256Hex(body.email.trim().toLowerCase()) }, // AUD-044
   });
   return c.json({
     data: {
@@ -121,7 +125,12 @@ authRoute.post("/auth/logout", async (c) => {
       503,
     );
   }
-  const body = (await c.req.json().catch(() => ({}))) as { access_token?: unknown };
+  let body: { access_token?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { code: "validation_error", message: "Body must be JSON" } }, 400);
+  }
   const token = typeof body.access_token === "string" ? body.access_token.trim() : "";
   if (!token) {
     return c.json(
@@ -177,7 +186,12 @@ authRoute.post("/auth/change-password", async (c) => {
       503,
     );
   }
-  const body = (await c.req.json().catch(() => ({}))) as { new_password?: unknown };
+  let body: { new_password?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { code: "validation_error", message: "Body must be JSON" } }, 400);
+  }
   const newPassword = typeof body.new_password === "string" ? body.new_password : "";
   if (newPassword.length < 12 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
     return c.json(
@@ -255,7 +269,12 @@ authRoute.post("/auth/refresh", async (c) => {
       503,
     );
   }
-  const body = (await c.req.json().catch(() => ({}))) as { refresh_token?: unknown };
+  let body: { refresh_token?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { code: "validation_error", message: "Body must be JSON" } }, 400);
+  }
   if (typeof body.refresh_token !== "string" || !body.refresh_token) {
     return c.json(
       { error: { code: "validation_error", message: "refresh_token is required" } },

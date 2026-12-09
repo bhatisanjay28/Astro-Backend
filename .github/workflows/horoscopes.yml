@@ -4,6 +4,12 @@ on:
   schedule:
     # 00:07 IST. The existing buffer covers the rollover if this job starts late.
     - cron: '37 18 * * *'
+    # AUD-029 self-heal: the 06:20 IST watchdog cron only ALERTS on a missing
+    # grid (the Worker cannot run generation — free-plan CPU cap, see S23).
+    # This second run ~15 min after the watchdog repairs a missed/failed 00:07
+    # generation without operator action. Jitter tolerated: GH cron fires
+    # within ~15 min of the scheduled minute.
+    - cron: '5 1 * * *'
   workflow_dispatch:
 
 permissions:

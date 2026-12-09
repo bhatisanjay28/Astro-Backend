@@ -10,6 +10,7 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { clientIp } from "../../lib/client-ip";
 import { onNewPublicRequest } from "../../lib/inbox-notify";
 import { parseValidatedPhone } from "../../lib/phone";
 import { fetchWithTimeout, supabaseCreds } from "../../lib/supabase";
@@ -72,7 +73,7 @@ function personFields(body: PersonBody): {
 export const requestsRoute = new Hono<AppEnv>();
 
 requestsRoute.post("/requests/consultation", async (c) => {
-  const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "unknown";
+  const ip = clientIp((name) => c.req.header(name), c.env);
   if (!c.env?.RATE_LIMIT_DISABLED && throttled(ip)) {
     return c.json(
       { error: { code: "rate_limited", message: "Too many requests. Try again later." } },
@@ -213,7 +214,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
 });
 
 requestsRoute.post("/requests/puja", async (c) => {
-  const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "unknown";
+  const ip = clientIp((name) => c.req.header(name), c.env);
   if (!c.env?.RATE_LIMIT_DISABLED && throttled(ip)) {
     return c.json(
       { error: { code: "rate_limited", message: "Too many requests. Try again later." } },

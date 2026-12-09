@@ -4,7 +4,8 @@ import app from "../src/app";
 /**
  * Route tests for Story S27 public Learn reads:
  * - published + non-deleted filtering and lang selection
- * - `has_body` computation and stripping `content_md` from listing cards
+ * - DB-generated `has_body` column; `content_md` is never fetched for the
+ *   listing (AUD-035) nor for translations/related lookups
  * - detail lookup with `translations` (`has_body`) and same-lang `related`
  */
 
@@ -35,6 +36,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     headers: { "content-type": "application/json", ...headers },
   });
 
+// Detail fixtures: content_md (the render body) + the DB-generated has_body.
 const EN_ROW = {
   id: "11111111-1111-4111-8111-111111111111",
   slug: "the-12-rashis",
@@ -43,6 +45,7 @@ const EN_ROW = {
   title: "The 12 Rashis — Moon Signs in Vedic Astrology",
   description: "The twelve sidereal zodiac signs of Jyotish.",
   content_md: "## Overview\n\nIn Jyotish, the zodiac is sidereal.",
+  has_body: true,
   sort_order: 1,
   reading_minutes: 3,
   created_at: "2026-12-02T00:00:00Z",
@@ -57,19 +60,24 @@ const HI_ROW = {
   title: "12 राशियाँ — वैदिक ज्योतिष में चंद्र राशि",
   description: "वैदिक ज्योतिष की बारह साइडरियल राशियाँ।",
   content_md: "",
+  has_body: false,
   sort_order: 1,
   reading_minutes: null,
   created_at: "2026-12-02T00:00:00Z",
   updated_at: "2026-12-02T00:00:00Z",
 };
 
+// List fixtures mirror what PostgREST returns for LIST_COLUMNS (no content_md).
+const LIST_EN_ROW = { ...EN_ROW, content_md: undefined };
+const LIST_HI_ROW = { ...HI_ROW, content_md: undefined };
+
 describe("GET /api/v1/learn/articles", () => {
-  it("lists published articles filtered by lang, computes has_body, and omits content_md", async () => {
+  it("lists published articles filtered by lang, uses DB has_body, and never selects content_md", async () => {
     let seen = "";
     mockSupabase((url) => {
       if (url.includes("/rest/v1/learn_articles?")) {
         seen = url;
-        return json([EN_ROW, HI_ROW], 200, { "content-range": "0-1/2" });
+        return json([LIST_EN_ROW, LIST_HI_ROW], 200, { "content-range": "0-1/2" });
       }
       return undefined;
     });
@@ -80,6 +88,9 @@ describe("GET /api/v1/learn/articles", () => {
     expect(seen).toContain("deleted_at=is.null");
     expect(seen).toContain("lang=eq.hi");
     expect(seen).toContain("order=sort_order.asc");
+    // AUD-035: the select itself must not request content_md.
+    expect(seen).toContain("has_body");
+    expect(seen).not.toContain("content_md");
 
     const body = (await res.json()) as {
       data: { articles: Array<Record<string, unknown>> };
@@ -108,7 +119,7 @@ describe("GET /api/v1/learn/articles/:slug", () => {
         return json([EN_ROW]);
       }
       if (url.includes("translation_group_id=eq.") && url.includes("lang=neq.en")) {
-        return json([{ slug: "the-12-rashis", lang: "hi", content_md: "" }]);
+        return json([{ slug: "the-12-rashis", lang: "hi", has_body: false }]);
       }
       if (url.includes("slug=neq.the-12-rashis") && url.includes("lang=eq.en")) {
         return json([
@@ -116,7 +127,7 @@ describe("GET /api/v1/learn/articles/:slug", () => {
             slug: "navagraha-nine-grahas",
             title: "Navagraha",
             description: "The nine planets.",
-            content_md: "body",
+            has_body: true,
             sort_order: 2,
           },
         ]);
@@ -156,6 +167,13 @@ describe("GET /api/v1/learn/articles/:slug", () => {
         has_body: true,
       },
     ]);
+    // AUD-035: sibling lookups select the boolean, not the body.
+    const transUrl = seen.find((u) => u.includes("translation_group_id=eq."));
+    expect(transUrl).toContain("select=slug,lang,has_body");
+    expect(transUrl).not.toContain("content_md");
+    const relUrl = seen.find((u) => u.includes("slug=neq.the-12-rashis"));
+    expect(relUrl).toContain("select=slug,title,description,has_body,sort_order");
+    expect(relUrl).not.toContain("content_md");
   });
 
   it("returns HI highlight-only article with has_body=false and EN translation has_body=true", async () => {
@@ -164,7 +182,7 @@ describe("GET /api/v1/learn/articles/:slug", () => {
         return json([HI_ROW]);
       }
       if (url.includes("translation_group_id=eq.") && url.includes("lang=neq.hi")) {
-        return json([{ slug: "the-12-rashis", lang: "en", content_md: "Full EN content" }]);
+        return json([{ slug: "the-12-rashis", lang: "en", has_body: true }]);
       }
       if (url.includes("slug=neq.the-12-rashis") && url.includes("lang=eq.hi")) {
         return json([]);

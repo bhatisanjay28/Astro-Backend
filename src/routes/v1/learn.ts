@@ -10,17 +10,19 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
-import { hasLearnBody, readingMinutes } from "../../lib/learn";
+import { readingMinutes } from "../../lib/learn";
 import { rest, restList, supabaseCreds } from "../../lib/supabase";
 
 export const learnRoute = new Hono<AppEnv>();
 
+// AUD-035: the list view reads the DB-generated `has_body` column instead of
+// shipping full `content_md` for 100 rows (cards need the boolean, not bodies).
 const LIST_COLUMNS =
-  "id,slug,lang,translation_group_id,title,description,content_md,sort_order," +
+  "id,slug,lang,translation_group_id,title,description,has_body,sort_order," +
   "reading_minutes,created_at,updated_at";
 
 const DETAIL_COLUMNS =
-  "id,slug,lang,translation_group_id,title,description,content_md,sort_order," +
+  "id,slug,lang,translation_group_id,title,description,content_md,has_body,sort_order," +
   "reading_minutes,seo_title,seo_description,canonical_url,og_image_url,created_at,updated_at";
 
 function credsMissing(c: any) {
@@ -57,15 +59,16 @@ learnRoute.get("/learn/articles", async (c) => {
     return c.json({ error: { code: "internal_error", message: "Learn listing failed" } }, 500);
   }
 
-  // Strip content_md from the list payload so cards stay lean, exposing has_body instead.
+  // has_body comes from the DB (generated column); content_md is never fetched
+  // for the list. The stored reading_minutes is authoritative (the admin save
+  // path writes it on every body change), so no client-side fallback is needed.
   const articles = listing.rows.map((row) => {
-    const { content_md, ...card } = row as Record<string, unknown>;
-    const hasBody = hasLearnBody(content_md);
+    const card = row as Record<string, unknown>;
+    const hasBody = card.has_body === true;
     const storedMin = typeof card.reading_minutes === "number" ? card.reading_minutes : null;
     return {
       ...card,
-      has_body: hasBody,
-      reading_minutes: hasBody ? (storedMin ?? readingMinutes(String(content_md ?? ""))) : null,
+      reading_minutes: hasBody ? storedMin : null,
     };
   });
 
@@ -96,7 +99,7 @@ learnRoute.get("/learn/articles/:slug", async (c) => {
     return c.json({ error: { code: "not_found", message: "Learn article not found" } }, 404);
   }
 
-  const hasBody = hasLearnBody(row.content_md);
+  const hasBody = row.has_body === true;
   const storedMin = typeof row.reading_minutes === "number" ? row.reading_minutes : null;
   const article = {
     ...row,
@@ -109,12 +112,12 @@ learnRoute.get("/learn/articles/:slug", async (c) => {
     groupId
       ? rest(
           creds,
-          `learn_articles?translation_group_id=eq.${encodeURIComponent(groupId)}&lang=neq.${lang}&status=eq.published&deleted_at=is.null&select=slug,lang,content_md&limit=1`,
+          `learn_articles?translation_group_id=eq.${encodeURIComponent(groupId)}&lang=neq.${lang}&status=eq.published&deleted_at=is.null&select=slug,lang,has_body&limit=1`,
         )
       : Promise.resolve(null),
     rest(
       creds,
-      `learn_articles?lang=eq.${lang}&status=eq.published&deleted_at=is.null&slug=neq.${encodeURIComponent(slug)}&select=slug,title,description,content_md,sort_order&order=sort_order.asc,created_at.asc,id.asc&limit=3`,
+      `learn_articles?lang=eq.${lang}&status=eq.published&deleted_at=is.null&slug=neq.${encodeURIComponent(slug)}&select=slug,title,description,has_body,sort_order&order=sort_order.asc,created_at.asc,id.asc&limit=3`,
     ),
   ]);
 
@@ -123,12 +126,12 @@ learnRoute.get("/learn/articles/:slug", async (c) => {
     const trows = (await transRes.json()) as Array<{
       slug: string;
       lang: string;
-      content_md: string | null;
+      has_body: boolean | null;
     }>;
     translations = trows.map((t) => ({
       slug: t.slug,
       lang: t.lang,
-      has_body: hasLearnBody(t.content_md),
+      has_body: t.has_body === true,
     }));
   }
 
@@ -144,7 +147,7 @@ learnRoute.get("/learn/articles/:slug", async (c) => {
       slug: string;
       title: string;
       description: string;
-      content_md: string | null;
+      has_body: boolean | null;
       sort_order: number;
     }>;
     related = rrows.map((r) => ({
@@ -152,7 +155,7 @@ learnRoute.get("/learn/articles/:slug", async (c) => {
       title: r.title,
       description: r.description,
       sort_order: r.sort_order,
-      has_body: hasLearnBody(r.content_md),
+      has_body: r.has_body === true,
     }));
   }
 

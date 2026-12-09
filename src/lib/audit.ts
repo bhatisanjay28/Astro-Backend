@@ -50,6 +50,18 @@ export async function writeAudit(creds: SupabaseCreds, entry: AuditEntry): Promi
   }
 }
 
+/**
+ * SHA-256 hex digest of a UTF-8 string (same pattern as the ops.ts DPDP
+ * erase). Auth audits record attempted emails as this hash — correlation
+ * without storing attacker-supplied plaintext (AUD-027/044).
+ */
+export async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 /** Extract a small before/after map from two row-ish objects (top level only). */
 export function diffBeforeAfter(
   before: Record<string, unknown> | null,

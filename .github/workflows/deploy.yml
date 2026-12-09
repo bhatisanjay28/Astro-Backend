@@ -34,7 +34,9 @@ jobs:
 
       - name: Deploy to Cloudflare Workers
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: bunx wrangler deploy
+        # AUD-033: production runs must not inherit the wrangler.jsonc
+        # development default (guards the x-forwarded-for rate-limit fallback).
+        run: bunx wrangler deploy --var ENV:production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

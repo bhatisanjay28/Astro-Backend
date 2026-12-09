@@ -13,6 +13,7 @@
  */
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
+import { clientIp } from "../../lib/client-ip";
 import { fetchWithTimeout } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
 
@@ -41,7 +42,7 @@ function throttled(ip: string): boolean {
 export const newsletterRoute = new Hono<AppEnv>();
 
 newsletterRoute.post("/newsletter", async (c) => {
-  const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "unknown";
+  const ip = clientIp((name) => c.req.header(name), c.env);
   if (!c.env?.RATE_LIMIT_DISABLED && throttled(ip)) {
     return c.json(
       { error: { code: "rate_limited", message: "Too many requests. Try again later." } },
