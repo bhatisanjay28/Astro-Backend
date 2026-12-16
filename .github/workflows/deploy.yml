@@ -35,8 +35,11 @@ jobs:
       - name: Deploy to Cloudflare Workers
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         # AUD-033: production runs must not inherit the wrangler.jsonc
-        # development default (guards the x-forwarded-for rate-limit fallback).
-        run: bunx wrangler deploy --var ENV:production
+        # development default (guards the x-forwarded-for rate-limit fallback)
+        # -- the script passes --var ENV:production. It also retries Cloudflare's
+        # transient "code 10013" deploy error and verifies the deployed version
+        # instead of trusting one exit code (docs/plan/story-backend-deploy-retry.md).
+        run: bun run scripts/deploy-worker.ts
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
