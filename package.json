@@ -5,7 +5,7 @@
   "description": "Vyotish-Astro backend API — Hono + TypeScript on Cloudflare Workers (Bun for local dev)",
   "type": "module",
   "scripts": {
-    "dev": "bun --hot src/index.ts",
+    "dev": "bun --hot scripts/dev-local.ts",
     "dev:workers": "wrangler dev",
     "test": "bun test",
     "lint": "biome check src test",

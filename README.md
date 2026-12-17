@@ -10,7 +10,8 @@ never touches Supabase. No RPC/stored functions — every query and rule is in t
 
 ```bash
 bun install
-bun run dev          # watch mode → http://localhost:3000
+bun run dev          # watch mode → http://localhost:3101, this machine only; pages on
+                     # http://localhost and http://127.0.0.1 may call it (loopback origins)
 ```
 
 With Worker-runtime parity (workerd, bindings from `.dev.vars`):
