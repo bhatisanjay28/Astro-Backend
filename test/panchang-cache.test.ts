@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
 import app from "../src/app";
 import { computePanchang, ENGINE_VERSION, type Panchang } from "../src/engine/panchang";
+import { storePanchang } from "../src/lib/panchang-cache";
 
 /**
  * Epic 3.1b — panchang_cache write-through: city-mode reads hit the cache
@@ -42,6 +43,32 @@ const CITY = [
 ];
 
 describe("panchang cache write-through", () => {
+  it("refreshes computed_at on every cache upsert, including a repeated warm", async () => {
+    const timestamps: string[] = [];
+    mockSupabase((url, init) => {
+      if (url.includes("panchang_cache?on_conflict=city_id,date") && init?.method === "POST") {
+        const rows = JSON.parse(String(init.body)) as Array<{ computed_at: string }>;
+        timestamps.push(rows[0]!.computed_at);
+        return json([], 201);
+      }
+      return undefined;
+    });
+    const creds = { url: BINDINGS.SUPABASE_URL, key: BINDINGS.SUPABASE_SERVICE_ROLE_KEY };
+    try {
+      for (const instant of ["2026-12-17T00:15:00.000Z", "2026-12-17T12:00:00.000Z"]) {
+        setSystemTime(new Date(instant));
+        expect(
+          await storePanchang(creds, "city-1", "2026-12-17", "Asia/Kolkata", {
+            engine_version: ENGINE_VERSION,
+          }),
+        ).toBe(true);
+      }
+    } finally {
+      setSystemTime();
+    }
+    expect(timestamps).toEqual(["2026-12-17T00:15:00.000Z", "2026-12-17T12:00:00.000Z"]);
+  });
+
   it("a cache miss computes, stores and flags meta.cache=miss", async () => {
     let stored: Record<string, unknown> | undefined;
     mockSupabase((url, init) => {

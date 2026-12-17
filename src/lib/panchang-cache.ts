@@ -1,7 +1,7 @@
 /**
  * Epic 3.1b — panchang_cache write-through (PRD §8/§10). Panchang output is
  * deterministic per (city, date), so city-mode reads hit the Supabase cache
- * first and every miss writes back (also warmed nightly by the cron trigger).
+ * first and every miss writes back (also warmed by the scheduled backend job).
  * Pruning keeps only recent days — old dates are always computable on demand.
  */
 
@@ -55,6 +55,7 @@ export async function storePanchang(
         timezone,
         payload,
         engine_version: payload.engine_version ?? "unknown",
+        computed_at: new Date().toISOString(),
       },
     ]),
   });
