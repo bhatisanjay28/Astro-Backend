@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { CRON_PANCHANG, CRON_WATCHDOG, cronJobFor, runHoroscopeWatchdogJob } from "../src/cron";
+import { CRON_WATCHDOG, cronJobFor, runHoroscopeWatchdogJob } from "../src/cron";
 import type { GenerateResult } from "../src/horoscope/generate";
 import { istDateKey } from "../src/horoscope/ist";
 import {
@@ -29,13 +29,19 @@ const wranglerJson = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, "")) as {
 const declaredCrons = wranglerJson.triggers.crons;
 
 describe("cron schedule map (wrangler.jsonc ⇄ cronJobFor)", () => {
-  it("declares exactly the two Worker schedules", () => {
-    expect(declaredCrons.sort()).toEqual([CRON_PANCHANG, CRON_WATCHDOG].sort());
+  it("declares only the Worker watchdog schedule", () => {
+    expect(declaredCrons).toEqual([CRON_WATCHDOG]);
   });
 
-  it("maps each known expression to its job", () => {
-    expect(cronJobFor(CRON_PANCHANG)).toBe("panchang");
+  it("maps the watchdog and retires the Worker warm trigger", async () => {
     expect(cronJobFor(CRON_WATCHDOG)).toBe("watchdog");
+    expect(cronJobFor("15 0 * * *")).toBeUndefined();
+    const workflow = await Bun.file(
+      new URL("../.github/workflows/panchang-warm.yml", import.meta.url),
+    ).text();
+    expect(workflow).toContain("cron: '15 0 * * *'");
+    expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("bun run scripts/warm-panchang.ts");
   });
 
   it("ignores the former publishing trigger and unknown schedules", () => {

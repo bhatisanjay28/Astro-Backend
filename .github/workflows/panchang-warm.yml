@@ -1,0 +1,35 @@
+name: Warm Panchang cache
+
+on:
+  schedule:
+    - cron: '15 0 * * *' # 05:45 IST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/panchang-warm.yml'
+      - 'scripts/warm-panchang.ts'
+      - 'src/cron.ts'
+      - 'src/lib/panchang-cache.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: panchang-cache-warming
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - run: bun run scripts/warm-panchang.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

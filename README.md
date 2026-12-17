@@ -29,6 +29,16 @@ bun run lint         # Biome check
 bun run typecheck    # tsc --noEmit
 ```
 
+## Panchang cache warmer
+
+The backend's `Warm Panchang cache` GitHub Actions workflow runs daily at 05:45 IST and can be dispatched manually. It uses repository Supabase credentials, warms up to 1,000 population-ordered cities for their local civil dates, prunes old cache rows, and writes a `panchang_warm_log` heartbeat. The 06:20 IST Worker watchdog and `/health` report that heartbeat. A partial, failed, missing, or overdue run is unhealthy.
+
+For a manual run with an existing authorized backend settings file:
+
+```bash
+bun --env-file=<settings-file> scripts/warm-panchang.ts
+```
+
 ## Endpoints
 
 | Method | Path      | Description                                           |

@@ -1,8 +1,8 @@
 import app from "./app";
-import { cronJobFor, runHoroscopeWatchdogJob, warmPanchangCache } from "./cron";
+import { cronJobFor, runHoroscopeWatchdogJob } from "./cron";
 import type { Bindings } from "./env";
 
-/** Cloudflare Worker entry point. Horoscope generation runs in GitHub Actions. */
+/** Worker entry point. Horoscope generation and Panchang warming run in GitHub Actions. */
 export default {
   fetch: app.fetch,
   scheduled: (
@@ -12,8 +12,9 @@ export default {
   ) => {
     const job = cronJobFor(event.cron);
     if (!job) return;
-    const run = job === "panchang" ? warmPanchangCache : runHoroscopeWatchdogJob;
-    ctx.waitUntil(run(env).catch((err) => console.error(`[cron] ${job} failed:`, err)));
+    ctx.waitUntil(
+      runHoroscopeWatchdogJob(env).catch((err) => console.error(`[cron] ${job} failed:`, err)),
+    );
   },
 };
 

@@ -1,4 +1,4 @@
-/** Cloudflare schedules warm the panchang cache and monitor horoscope publishing. */
+/** Backend scheduled jobs: Bun warms Panchang; the Worker monitors publishing. */
 
 import { computePanchang } from "./engine";
 import { civilDateInZone } from "./engine/civil-date";
@@ -7,6 +7,7 @@ import { type GenerateResult, generateHoroscopes } from "./horoscope/generate";
 import { runHoroscopeWatchdog, type WatchdogEnv } from "./horoscope/watchdog";
 import { pingFrontendDeployHook } from "./lib/deploy-hook";
 import { prunePanchangCache, storePanchang } from "./lib/panchang-cache";
+import { type PanchangWarmRun, readPanchangWarmHealth } from "./lib/panchang-warm-health";
 import { rest, type SupabaseCreds } from "./lib/supabase";
 
 type CronEnv = Pick<
@@ -18,39 +19,24 @@ type CronEnv = Pick<
   | "SEND_EMAIL"
 >;
 
-export const CRON_PANCHANG = "15 0 * * *"; // 05:45 IST — panchang cache warm + prune
 export const CRON_WATCHDOG = "50 0 * * *"; // 06:20 IST — watchdog
-export type CronJob = "panchang" | "watchdog";
+export type CronJob = "watchdog";
 
 const PANCHANG_WARM_RETENTION_DAYS = 30;
-const PANCHANG_WARM_STALE_HOURS = 30;
 
 export function cronJobFor(cron: string): CronJob | undefined {
-  if (cron === CRON_PANCHANG) return "panchang";
   if (cron === CRON_WATCHDOG) return "watchdog";
 }
 
-async function logPanchangWarm(
-  creds: SupabaseCreds,
-  entry: {
-    status: "success" | "partial" | "failed";
-    cities_total: number;
-    warmed: number;
-    pruned_ok: boolean;
-    duration_ms: number;
-    error: string | null;
-  },
-): Promise<void> {
-  try {
-    const res = await rest(creds, "panchang_warm_log", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(entry),
-    });
-    if (!res.ok) console.error(`[cron] panchang_warm_log insert failed: ${res.status}`);
-  } catch (err) {
-    console.error("[cron] panchang_warm_log insert error:", err);
-  }
+type PanchangWarmResult = Omit<PanchangWarmRun, "ran_at"> & { error: string | null };
+
+async function logPanchangWarm(creds: SupabaseCreds, entry: PanchangWarmResult): Promise<void> {
+  const res = await rest(creds, "panchang_warm_log", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify(entry),
+  });
+  if (!res.ok) throw new Error(`panchang_warm_log insert failed: ${res.status}`);
 }
 
 async function prunePanchangWarmLog(creds: SupabaseCreds, now: Date): Promise<void> {
@@ -67,33 +53,16 @@ async function prunePanchangWarmLog(creds: SupabaseCreds, now: Date): Promise<vo
   }
 }
 
-export async function warmPanchangCache(env: CronEnv): Promise<void> {
+export async function warmPanchangCache(env: CronEnv): Promise<PanchangWarmResult> {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.error("[cron] panchang warm skipped: no backend credentials");
-    return;
+    throw new Error("panchang warm requires backend credentials");
   }
   const creds: SupabaseCreds = { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY };
   const startedAt = Date.now();
   const now = new Date();
 
   // AUD-021: deterministic population order so the most-visited cities warm first.
-  const res = await rest(
-    creds,
-    "cities?select=id,slug,name,name_hi,latitude,longitude,timezone&order=population.desc.nullslast&limit=1000",
-  );
-  if (!res.ok) {
-    console.error("[cron] cities list failed");
-    await logPanchangWarm(creds, {
-      status: "failed",
-      cities_total: 0,
-      warmed: 0,
-      pruned_ok: false,
-      duration_ms: Date.now() - startedAt,
-      error: `cities list failed (${res.status})`,
-    });
-    return;
-  }
-  const cities = (await res.json()) as Array<{
+  let cities: Array<{
     id: string;
     slug: string;
     name: string;
@@ -102,6 +71,28 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
     longitude: number;
     timezone: string;
   }>;
+  try {
+    const res = await rest(
+      creds,
+      "cities?select=id,slug,name,name_hi,latitude,longitude,timezone&order=population.desc.nullslast&limit=1000",
+    );
+    if (!res.ok) throw new Error(`cities list failed (${res.status})`);
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0)
+      throw new Error("cities list is empty or invalid");
+    cities = rows;
+  } catch (err) {
+    const result: PanchangWarmResult = {
+      status: "failed",
+      cities_total: 0,
+      warmed: 0,
+      pruned_ok: false,
+      duration_ms: Date.now() - startedAt,
+      error: err instanceof Error ? err.message : "cities list failed",
+    };
+    await logPanchangWarm(creds, result);
+    return result;
+  }
 
   let warmed = 0;
   const chunk = 6;
@@ -125,15 +116,14 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
       }),
     );
   }
-  const pruned = await prunePanchangCache(creds);
+  const pruned = await prunePanchangCache(creds).catch((err) => {
+    console.error("[cron] panchang cache prune failed:", err);
+    return false;
+  });
   const durationMs = Date.now() - startedAt;
   const status: "success" | "partial" | "failed" =
-    cities.length === 0 || (warmed === cities.length && pruned)
-      ? "success"
-      : warmed > 0
-        ? "partial"
-        : "failed";
-  await logPanchangWarm(creds, {
+    warmed === cities.length && pruned ? "success" : warmed > 0 ? "partial" : "failed";
+  const result: PanchangWarmResult = {
     status,
     cities_total: cities.length,
     warmed,
@@ -143,11 +133,13 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
       status === "success"
         ? null
         : `warmed ${warmed}/${cities.length} cities; prune ${pruned ? "ok" : "failed"}`,
-  });
+  };
+  await logPanchangWarm(creds, result);
   await prunePanchangWarmLog(creds, now);
   console.log(
     `[cron] panchang warm: ${warmed}/${cities.length} cities for their local dates; prune ${pruned ? "ok" : "failed"} (${durationMs}ms)`,
   );
+  return result;
 }
 
 /**
@@ -156,51 +148,23 @@ export async function warmPanchangCache(env: CronEnv): Promise<void> {
  * failed or is older than 30 hours.
  */
 export async function checkPanchangWarmHealth(env: WatchdogEnv): Promise<{ stale: boolean }> {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return { stale: false };
-  const creds: SupabaseCreds = { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY };
-  try {
-    const res = await rest(
-      creds,
-      "panchang_warm_log?select=ran_at,status,cities_total,warmed,pruned_ok&order=ran_at.desc&limit=1",
-    );
-    if (!res.ok) return { stale: false };
-    const rows = (await res.json()) as Array<{
-      ran_at: string;
-      status: string;
-      cities_total: number;
-      warmed: number;
-      pruned_ok: boolean;
-    }>;
-    const last = rows[0] ?? null;
-    const ageH = last
-      ? (Date.now() - Date.parse(last.ran_at)) / 3_600_000
-      : Number.POSITIVE_INFINITY;
-    const stale =
-      !last ||
-      last.status === "failed" ||
-      !Number.isFinite(ageH) ||
-      ageH > PANCHANG_WARM_STALE_HOURS;
-    if (stale) {
-      const reason = !last
-        ? "no panchang warm run recorded"
-        : last.status === "failed"
-          ? `last panchang warm run failed at ${last.ran_at}`
-          : `last panchang warm run (${last.ran_at}) is ${ageH.toFixed(1)}h old (> ${PANCHANG_WARM_STALE_HOURS}h)`;
-      console.warn(`[watchdog] panchang warm unhealthy: ${reason}`);
-      if (env.SEND_EMAIL && env.ALERT_EMAIL_TO) {
-        await env.SEND_EMAIL.send({
-          from: "alerts@vyotish.com",
-          to: env.ALERT_EMAIL_TO,
-          subject: "[Vyotish] panchang cache warm unhealthy",
-          text: `Panchang cache warming needs attention:\n\n- ${reason}\n\nCheck GET /health for panchang_warm details.`,
-        }).catch((err) => console.error("[watchdog] panchang alert email failed:", err));
-      }
+  const creds =
+    env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY
+      ? { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY }
+      : null;
+  const { stale, reason } = await readPanchangWarmHealth(creds);
+  if (stale) {
+    console.warn(`[watchdog] panchang warm unhealthy: ${reason}`);
+    if (env.SEND_EMAIL && env.ALERT_EMAIL_TO) {
+      await env.SEND_EMAIL.send({
+        from: "alerts@vyotish.com",
+        to: env.ALERT_EMAIL_TO,
+        subject: "[Vyotish] panchang cache warm unhealthy",
+        text: `Panchang cache warming needs attention:\n\n- ${reason}\n\nCheck GET /health for panchang_warm details.`,
+      }).catch((err) => console.error("[watchdog] panchang alert email failed:", err));
     }
-    return { stale };
-  } catch (err) {
-    console.error("[watchdog] panchang warm health check failed:", err);
-    return { stale: false };
   }
+  return { stale };
 }
 
 async function generateAndPing(env: CronEnv): Promise<GenerateResult> {

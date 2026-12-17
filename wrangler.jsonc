@@ -32,8 +32,8 @@
   // (vyotish@gmail.com — enough for the watchdog ALERT_EMAIL_TO alerts).
   "send_email": [{ "name": "SEND_EMAIL" }],
   "triggers": {
-    // 05:45 IST: panchang cache warm. 06:20 IST: horoscope freshness monitor.
-    // The horoscope publisher runs in GitHub Actions to avoid Worker CPU limits.
-    "crons": ["15 0 * * *", "50 0 * * *"]
+    // 06:20 IST: horoscope and Panchang freshness monitor.
+    // Bulk generation and Panchang warming run in GitHub Actions.
+    "crons": ["50 0 * * *"]
   }
 }
