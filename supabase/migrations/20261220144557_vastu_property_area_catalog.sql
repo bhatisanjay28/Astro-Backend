@@ -95,4 +95,3 @@ update public.vastu_active_release set release_id=inserted.id,generation=generat
 -- Existing private invitation workflow stays intact; public enquiry tokens are
 -- minted server-side only after successful CAPTCHA and enquiry persistence.
 alter table public.vastu_plan_uploads add column intake_channel text not null default 'staff_invite' check(intake_channel in ('staff_invite','public_enquiry'));
-

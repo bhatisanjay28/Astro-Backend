@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import app from "../src/app";
 import { parseCheck, type Release } from "../src/engine/vastu";
 import {
   type AreaRow,
@@ -123,3 +124,65 @@ test("non-square raster plan uses true north, validated rectangles and centre ge
   expect(planCheckInput({ ...raw, plan: { ...raw.plan, north: undefined } })).toBeNull();
 });
 
+test("consented structured enquiry mints a private one-time plan token after save", async () => {
+  const original = globalThis.fetch;
+  const id = "00000000-0000-4000-8000-000000000011";
+  let saved: Record<string, unknown> | null = null;
+  let invite: Record<string, unknown> | null = null;
+  globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes("vastu_property_types"))
+      return Response.json([{ subtypes: [{ slug: "flat" }] }]);
+    if (url.includes("consultation_requests") && init?.method === "POST") {
+      saved = JSON.parse(String(init.body));
+      return Response.json([{ id }]);
+    }
+    if (url.includes("audit_log")) return Response.json([{ id: "heartbeat" }]);
+    if (url.includes("vastu_plan_uploads") && init?.method === "POST") {
+      invite = JSON.parse(String(init.body));
+      return Response.json([{ id }]);
+    }
+    return Response.json([]);
+  }) as typeof fetch;
+  try {
+    const response = await app.request(
+      "/api/v1/requests/consultation",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Test Fixture",
+          phone: "+919876543210",
+          vastu_details: {
+            property_type: "residential",
+            property_subtype: "flat",
+            city: "Delhi",
+            lang: "hi",
+            purpose: "existing",
+            consultation_mode: "phone",
+            privacy_consent: true,
+            notice_version: "vastu-enquiry-v2",
+          },
+          plan_upload_consent: true,
+        }),
+      },
+      {
+        SUPABASE_URL: "https://mock.example",
+        SUPABASE_SERVICE_ROLE_KEY: "fixture",
+        VASTU_UPLOADS_ENABLED: "true",
+        RATE_LIMIT_DISABLED: true,
+      },
+    );
+    expect(response.status).toBe(201);
+    const data = ((await response.json()) as { data: { plan_upload: { token: string } } }).data;
+    expect(data.plan_upload.token).toMatch(/^[a-f0-9]{64}$/);
+    expect(saved).not.toBeNull();
+    expect(invite).not.toBeNull();
+    expect((invite as unknown as Record<string, unknown>).intake_channel).toBe("public_enquiry");
+    expect((invite as unknown as Record<string, unknown>).invite_hash).not.toBe(
+      data.plan_upload.token,
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});

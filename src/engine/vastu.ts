@@ -424,4 +424,3 @@ export function evaluateRoomGuidance(input: CheckInput, release: Release, sectio
   });
   return { ...evaluation, findings, summary };
 }
-

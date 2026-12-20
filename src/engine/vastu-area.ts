@@ -170,4 +170,3 @@ export function planCheckInput(raw: Record<string, unknown>): Record<string, unk
     floors: [{ key: "floor-one", spaces }],
   };
 }
-

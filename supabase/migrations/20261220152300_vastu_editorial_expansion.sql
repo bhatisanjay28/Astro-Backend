@@ -150,4 +150,3 @@ with additions(slug,lang,section) as (values
 )
 update public.vastu_pages p set sections=p.sections||jsonb_build_array(a.section::jsonb)
 from additions a where p.slug=a.slug and p.lang=a.lang;
-

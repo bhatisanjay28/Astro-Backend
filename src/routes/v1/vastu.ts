@@ -221,4 +221,3 @@ vastuRoute.get("/vastu/release", async (c) => {
     ? c.json({ data: { version: release.version } })
     : c.json({ error: { code: "not_found", message: "No active Vastu release." } }, 404);
 });
-

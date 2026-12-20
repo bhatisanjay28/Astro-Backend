@@ -1702,4 +1702,3 @@ adminInboxRoute.get("/admin/attachments/:id/url", async (c) => {
 /* ------------------------- reopen helper (exported shape) ------------------ */
 // (reopen authorization rides on the capability list via canReopen(); the
 // workflow's own transitions gate whether "new" is reachable at all.)
-

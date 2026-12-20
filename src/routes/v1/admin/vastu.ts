@@ -1092,4 +1092,3 @@ adminVastuRoute.get(
     return c.json({ data: result });
   },
 );
-

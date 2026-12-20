@@ -181,4 +181,3 @@ vastuUploadRoute.post(
     return c.json({ data: { id: invite.id, state: "quarantine" } }, 201);
   },
 );
-

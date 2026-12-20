@@ -856,4 +856,3 @@ test("plan scanner freshness is mandatory and fails closed on a missing or unava
     globalThis.fetch = original;
   }
 });
-
