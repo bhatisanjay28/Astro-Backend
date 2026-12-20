@@ -13,7 +13,9 @@
     }
   },
   "vars": {
-    "ENV": "development"
+    "ENV": "development",
+    // Production scanner heartbeat and expert eligibility still gate private intake.
+    "VASTU_UPLOADS_ENABLED": "true"
   },
   "ratelimits": [
     {
