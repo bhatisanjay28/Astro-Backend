@@ -749,3 +749,30 @@ test("private plan download checks quarantine, expiry, assigned staff, and faile
     globalThis.fetch = original;
   }
 });
+
+test("plan scanner freshness is mandatory and fails closed on a missing or unavailable heartbeat", async () => {
+  const { vastuScannerReady } = await import("../src/lib/vastu-upload");
+  const original = globalThis.fetch;
+  let response: "fresh" | "stale" | "unavailable" = "fresh";
+  globalThis.fetch = (async (input: unknown) => {
+    const path = new URL(String(input));
+    expect(path.pathname).toBe("/rest/v1/audit_log");
+    const cutoff = path.searchParams.get("created_at");
+    expect(cutoff?.startsWith("gt.")).toBe(true);
+    expect(Math.abs(Date.now() - Date.parse(cutoff!.slice(3)) - 2 * 60 * 60 * 1000)).toBeLessThan(
+      5000,
+    );
+    if (response === "unavailable") return new Response(null, { status: 503 });
+    return Response.json(response === "fresh" ? [{ id: "fixture-heartbeat" }] : []);
+  }) as typeof fetch;
+  try {
+    const creds = { url: "https://fixture.example", key: "fixture" };
+    expect(await vastuScannerReady(creds)).toBe(true);
+    response = "stale";
+    expect(await vastuScannerReady(creds)).toBe(false);
+    response = "unavailable";
+    expect(await vastuScannerReady(creds)).toBe(false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
