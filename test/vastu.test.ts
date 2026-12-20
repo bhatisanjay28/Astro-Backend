@@ -501,3 +501,250 @@ test("authenticated expert case lifecycle isolates cases, requires independent a
     globalThis.fetch = original;
   }
 });
+
+test("admin publication rejects unverified evidence and stale activation, and can reactivate a pinned release", async () => {
+  const original = globalThis.fetch;
+  const makeId = (n: number) => "10000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const editor = makeId(1),
+    reviewer = makeId(2),
+    ruleId = makeId(3),
+    sourceA = makeId(4),
+    sourceB = makeId(5),
+    releaseId = makeId(6);
+  const sample = snapshot();
+  let revision = {
+    ...sample.rules[0],
+    id: ruleId,
+    author_id: editor,
+    workflow_status: "in_review",
+    lock_version: 1,
+    source_ids: [sourceA, sourceB],
+  };
+  let verified = false,
+    generation = 0;
+  let stored: Record<string, unknown> | null = null;
+  let activeId: string | null = null;
+  const response = (rows: unknown[]) => Response.json(rows);
+  globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+    const url = new URL(String(input)),
+      method = init?.method ?? "GET";
+    const data = init?.body ? JSON.parse(String(init.body)) : {};
+    const query = (key: string) => url.searchParams.get(key)?.replace(/^eq\./, "");
+    if (url.pathname === "/auth/v1/user") {
+      const actor = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
+      return [editor, reviewer].includes(actor)
+        ? Response.json({ id: actor })
+        : new Response(null, { status: 401 });
+    }
+    switch (url.pathname.split("/").at(-1)) {
+      case "admin_users": {
+        const actor = query("user_id");
+        return response([
+          {
+            user_id: actor,
+            email: "fixture@example.invalid",
+            role: actor === editor ? "content_editor" : "admin",
+            is_active: true,
+            must_change_password: false,
+          },
+        ]);
+      }
+      case "vastu_rule_revisions":
+        if (
+          (query("workflow_status") && revision.workflow_status !== query("workflow_status")) ||
+          (query("lock_version") && String(revision.lock_version) !== query("lock_version"))
+        )
+          return response([]);
+        if (method === "PATCH") revision = { ...revision, ...data };
+        return response([revision]);
+      case "vastu_property_types":
+        return response(sample.property_types.map((slug) => ({ slug })));
+      case "vastu_space_types":
+        return response(
+          sample.space_types.map((slug) => ({ slug, safety_sensitive: slug === "boiler" })),
+        );
+      case "vastu_sources":
+        return response(
+          sample.rules[0]!.sources.map((source, i) => ({
+            ...source,
+            id: i === 0 ? sourceA : sourceB,
+            verified_at: verified ? "2026-12-19T00:00:00Z" : null,
+            verified_by: verified ? reviewer : null,
+          })),
+        );
+      case "vastu_report_templates":
+        return response([
+          {
+            template_key: "room-report",
+            version: 1,
+            sections: [{ key: "findings", en: "Findings", hi: "अवलोकन" }],
+          },
+        ]);
+      case "vastu_releases":
+        if (method === "POST") stored = { id: releaseId, ...data };
+        return response(stored ? [stored] : []);
+      case "vastu_active_release":
+        if (method === "PATCH") {
+          if (Number(query("generation")) !== generation) return response([]);
+          generation = data.generation;
+          activeId = data.release_id;
+        }
+        return response([{ generation, release_id: activeId, vastu_releases: stored }]);
+      case "audit_log":
+        return response([data]);
+      default:
+        throw new Error("Unexpected QA table " + url.pathname);
+    }
+  }) as typeof fetch;
+  try {
+    const env = {
+      SUPABASE_URL: "https://mock-release.example",
+      SUPABASE_SERVICE_ROLE_KEY: "fixture",
+      RATE_LIMIT_DISABLED: true,
+    };
+    const action = (actor: string, path: string, data: unknown) =>
+      app.request(
+        "/api/v1/admin/vastu/" + path,
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer " + actor, "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        },
+        env,
+      );
+    const reviewPath = "rules/" + ruleId + "/review";
+    const approve = { lock_version: 1, decision: "approved", review_note: "Synthetic attestation" };
+    expect((await action(editor, reviewPath, approve)).status).toBe(403);
+    expect((await action(reviewer, reviewPath, approve)).status).toBe(400);
+    expect(revision.workflow_status).toBe("in_review");
+    verified = true;
+    expect((await action(reviewer, reviewPath, approve)).status).toBe(200);
+    expect((await action(reviewer, reviewPath, approve)).status).toBe(409);
+    const publication = { version: "qa-release", generation: 0, revision_ids: [ruleId] };
+    expect((await action(editor, "releases", publication)).status).toBe(403);
+    expect((await action(reviewer, "releases", publication)).status).toBe(200);
+    expect(generation).toBe(1);
+    expect(activeId as string | null).toBe(releaseId);
+    expect((await action(reviewer, "releases", publication)).status).toBe(409);
+    expect(generation).toBe(1);
+    expect(
+      (await action(reviewer, "releases/" + releaseId + "/activate", { generation: 0 })).status,
+    ).toBe(409);
+    expect(
+      (await action(reviewer, "releases/" + releaseId + "/activate", { generation: 1 })).status,
+    ).toBe(200);
+    expect(generation).toBe(2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("private plan download checks quarantine, expiry, assigned staff, and failed deletion retry", async () => {
+  const original = globalThis.fetch;
+  const uploadId = "20000000-0000-4000-8000-000000000001",
+    requestId = "20000000-0000-4000-8000-000000000002";
+  const assigned = "20000000-0000-4000-8000-000000000003",
+    outsider = "20000000-0000-4000-8000-000000000004";
+  const upload = {
+    id: uploadId,
+    request_id: requestId,
+    object_key: requestId + "/" + uploadId,
+    state: "quarantine",
+    scanner_result: null as string | null,
+    retention_until: new Date(Date.now() + 600_000).toISOString(),
+  };
+  let signCalls = 0,
+    deleteCalls = 0,
+    failDelete = true;
+  const response = (rows: unknown[]) => Response.json(rows);
+  globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+    const url = new URL(String(input)),
+      method = init?.method ?? "GET",
+      data = init?.body ? JSON.parse(String(init.body)) : {};
+    const query = (key: string) => url.searchParams.get(key)?.replace(/^eq\./, "");
+    if (url.pathname === "/auth/v1/user") {
+      const actor = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
+      return [assigned, outsider].includes(actor)
+        ? Response.json({ id: actor })
+        : new Response(null, { status: 401 });
+    }
+    if (url.pathname.includes("/storage/v1/object/sign/")) {
+      signCalls++;
+      expect(data.expiresIn).toBe(60);
+      return Response.json({ signedURL: "/object/sign/vastu-plans/synthetic?token=fixture" });
+    }
+    if (url.pathname === "/storage/v1/object/vastu-plans" && method === "DELETE") {
+      deleteCalls++;
+      expect(data.prefixes).toEqual([upload.object_key]);
+      return failDelete ? new Response(null, { status: 503 }) : Response.json([]);
+    }
+    switch (url.pathname.split("/").at(-1)) {
+      case "admin_users":
+        return response([
+          {
+            user_id: query("user_id"),
+            email: "qa@example.invalid",
+            role: "booking_manager",
+            is_active: true,
+            must_change_password: false,
+          },
+        ]);
+      case "consultation_requests":
+        return response([
+          { id: requestId, assignee_id: assigned, vastu_details: { property_type: "residential" } },
+        ]);
+      case "vastu_plan_uploads": {
+        if (query("state") && upload.state !== query("state")) return response([]);
+        if (query("scanner_result") && upload.scanner_result !== query("scanner_result"))
+          return response([]);
+        const retention = url.searchParams.get("retention_until");
+        if (retention && Date.parse(upload.retention_until) <= Date.parse(retention.slice(3)))
+          return response([]);
+        if (method === "PATCH") Object.assign(upload, data);
+        return response([upload]);
+      }
+      case "audit_log":
+        return response([data]);
+      default:
+        throw new Error("Unexpected QA request");
+    }
+  }) as typeof fetch;
+  try {
+    const env = {
+      SUPABASE_URL: "https://mock-download.example",
+      SUPABASE_SERVICE_ROLE_KEY: "fixture",
+      RATE_LIMIT_DISABLED: true,
+    };
+    const call = (actor: string, method = "GET") =>
+      app.request(
+        "/api/v1/admin/vastu/uploads/" + uploadId + (method === "GET" ? "/download" : ""),
+        { method, headers: { Authorization: "Bearer " + actor } },
+        env,
+      );
+    expect((await call(assigned)).status).toBe(404);
+    upload.state = "clean";
+    expect((await call(assigned)).status).toBe(404);
+    upload.scanner_result = "clean";
+    upload.retention_until = new Date(Date.now() - 1000).toISOString();
+    expect((await call(assigned)).status).toBe(404);
+    upload.retention_until = new Date(Date.now() + 600_000).toISOString();
+    expect((await call(outsider)).status).toBe(404);
+    expect(signCalls).toBe(0);
+    const signed = await call(assigned);
+    expect(signed.status).toBe(200);
+    expect(((await signed.json()) as any).data.expires_in).toBe(60);
+    expect(signCalls).toBe(1);
+    expect((await call(outsider, "DELETE")).status).toBe(404);
+    expect(deleteCalls).toBe(0);
+    expect((await call(assigned, "DELETE")).status).toBe(503);
+    expect(upload.state).toBe("rejected");
+    expect((await call(assigned)).status).toBe(404);
+    failDelete = false;
+    expect((await call(assigned, "DELETE")).status).toBe(200);
+    expect(upload.state).toBe("deleted");
+    expect((await call(assigned, "DELETE")).status).toBe(200);
+    expect(deleteCalls).toBe(2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

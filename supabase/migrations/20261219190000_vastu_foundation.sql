@@ -213,3 +213,26 @@ insert into public.vastu_rule_revisions(rule_key,revision,property_type,evidence
 
 insert into public.vastu_report_templates(template_key,version,sections) values
 ('room-report',1,'[{"key":"overview","en":"Your property","hi":"आपकी संपत्ति"},{"key":"measurements","en":"Direction measurements","hi":"दिशा का मापन"},{"key":"findings","en":"Traditional observations","hi":"पारंपरिक अवलोकन"},{"key":"unknowns","en":"Needs more information","hi":"अधिक जानकारी आवश्यक"},{"key":"practical-options","en":"Practical choices","hi":"व्यावहारिक विकल्प"},{"key":"references","en":"References and rule edition","hi":"संदर्भ और नियम संस्करण"}]');
+
+-- Supabase default grants include TRUNCATE, which is outside RLS. Restrict
+-- the new tables to backend service-role CRUD even if defaults grant more.
+revoke all on table
+  public.vastu_property_types,
+  public.vastu_space_types,
+  public.vastu_sources,
+  public.vastu_rule_revisions,
+  public.vastu_releases,
+  public.vastu_active_release,
+  public.vastu_report_templates,
+  public.vastu_pages
+from public, anon, authenticated, service_role;
+grant select, insert, update, delete on table
+  public.vastu_property_types,
+  public.vastu_space_types,
+  public.vastu_sources,
+  public.vastu_rule_revisions,
+  public.vastu_releases,
+  public.vastu_active_release,
+  public.vastu_report_templates,
+  public.vastu_pages
+to service_role;

@@ -131,3 +131,30 @@ create index vastu_plan_uploads_request_idx on public.vastu_plan_uploads(request
 create index vastu_plan_expiry_idx on public.vastu_plan_uploads(expires_at,state);
 create index vastu_reviews_request_idx on public.vastu_expert_reviews(request_id);
 create index vastu_reports_request_idx on public.vastu_reports(request_id);
+
+-- Supabase default grants include TRUNCATE, which is outside RLS. Restrict
+-- the new tables to backend service-role CRUD even if defaults grant more.
+revoke all on table
+  public.vastu_properties,
+  public.vastu_property_floors,
+  public.vastu_property_spaces,
+  public.vastu_plan_uploads,
+  public.vastu_expert_assignments,
+  public.vastu_expert_reviews,
+  public.vastu_reports,
+  public.vastu_orders,
+  public.vastu_payment_events,
+  public.vastu_invoices
+from public, anon, authenticated, service_role;
+grant select, insert, update, delete on table
+  public.vastu_properties,
+  public.vastu_property_floors,
+  public.vastu_property_spaces,
+  public.vastu_plan_uploads,
+  public.vastu_expert_assignments,
+  public.vastu_expert_reviews,
+  public.vastu_reports,
+  public.vastu_orders,
+  public.vastu_payment_events,
+  public.vastu_invoices
+to service_role;
