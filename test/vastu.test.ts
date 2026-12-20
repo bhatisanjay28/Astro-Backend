@@ -291,3 +291,213 @@ test("one-time plan invitation validates content, quarantines a valid upload and
     globalThis.fetch = original;
   }
 });
+
+test("authenticated expert case lifecycle isolates cases, requires independent approval and pins issued reports", async () => {
+  const original = globalThis.fetch;
+  const makeId = (n: number) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const approver = makeId(1),
+    expert = makeId(2),
+    outsider = makeId(3),
+    editor = makeId(4);
+  const requestId = makeId(10),
+    propertyId = makeId(11),
+    reviewId = makeId(12),
+    releaseId = makeId(13),
+    templateId = makeId(14),
+    reportId = makeId(15);
+  const users = new Map([
+    [approver, "admin"],
+    [expert, "admin"],
+    [outsider, "booking_manager"],
+    [editor, "content_editor"],
+  ]);
+  const request = {
+    id: requestId,
+    assignee_id: null as string | null,
+    updated_at: "2026-12-19T00:00:00Z",
+    vastu_details: { property_type: "industrial" },
+  };
+  let eligibility = false;
+  let property: Record<string, unknown> | null = null;
+  let review: Record<string, unknown> | null = null;
+  let report: Record<string, unknown> | null = null;
+  let active = false;
+  const actions: string[] = [];
+  const release = {
+    ...snapshot(),
+    report_template: {
+      key: "standard",
+      version: 1,
+      sections: [{ key: "findings", en: "Findings", hi: "अवलोकन" }],
+    },
+  };
+  const response = (rows: unknown[]) => Response.json(rows);
+  globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const data = init?.body ? JSON.parse(String(init.body)) : {};
+    const query = (key: string) => url.searchParams.get(key)?.replace(/^eq\./, "");
+    if (url.pathname === "/auth/v1/user") {
+      const actor = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
+      return users.has(actor) ? Response.json({ id: actor }) : new Response(null, { status: 401 });
+    }
+    const table = url.pathname.split("/").at(-1);
+    switch (table) {
+      case "admin_users": {
+        const actor = query("user_id") ?? "";
+        return response(
+          users.has(actor)
+            ? [
+                {
+                  user_id: actor,
+                  email: "qa@example.invalid",
+                  role: users.get(actor),
+                  is_active: true,
+                  must_change_password: false,
+                },
+              ]
+            : [],
+        );
+      }
+      case "vastu_expert_assignments":
+        if (method === "POST") {
+          eligibility = data.eligible;
+          return response([data]);
+        }
+        return response(
+          eligibility && query("expert_id") === expert && query("property_type") === "industrial"
+            ? [{ expert_id: expert }]
+            : [],
+        );
+      case "consultation_requests":
+        if (query("id") !== requestId) return response([]);
+        if (method === "PATCH") {
+          if (query("updated_at") !== request.updated_at) return response([]);
+          request.assignee_id = data.assignee_id;
+          request.updated_at = "2026-12-19T00:01:00Z";
+        }
+        return response([request]);
+      case "vastu_properties":
+        if (method === "POST") property = { id: propertyId, ...data, version: 1 };
+        return response(property ? [property] : []);
+      case "vastu_expert_reviews":
+        if (method === "POST") review = { id: reviewId, state: "draft", revision: 1, ...data };
+        if (
+          !review ||
+          (query("state") && review.state !== query("state")) ||
+          (query("revision") && String(review.revision) !== query("revision"))
+        )
+          return response([]);
+        if (method === "PATCH") review = { ...review, ...data };
+        return response([review]);
+      case "vastu_active_release":
+        return response(
+          active
+            ? [{ release_id: releaseId, vastu_releases: { snapshot: release } }]
+            : [{ release_id: null, vastu_releases: null }],
+        );
+      case "vastu_report_templates":
+        return response([{ id: templateId }]);
+      case "vastu_reports":
+        if (method === "POST")
+          report = { id: reportId, issued_at: "2026-12-19T00:02:00Z", ...data };
+        return response(report ? [report] : []);
+      case "admin_audit_log":
+      case "audit_log":
+        actions.push(data.action);
+        return response([data]);
+      default:
+        throw new Error("Unexpected QA table: " + table);
+    }
+  }) as typeof fetch;
+  try {
+    const env = {
+      SUPABASE_URL: "https://mock.example",
+      SUPABASE_SERVICE_ROLE_KEY: "fixture",
+      RATE_LIMIT_DISABLED: true,
+    };
+    const call = (actor: string, path: string, data?: unknown) =>
+      app.request(
+        "/api/v1/admin/vastu/" + path,
+        {
+          method: data === undefined ? "GET" : "POST",
+          headers: { Authorization: "Bearer " + actor, "Content-Type": "application/json" },
+          body: data === undefined ? undefined : JSON.stringify(data),
+        },
+        env,
+      );
+    const casePath = "requests/" + requestId;
+    const details = {
+      extent: "building",
+      observations: "Synthetic industrial observation.",
+      referrals: "Qualified engineering review.",
+    };
+    const credentials = {
+      expert_id: expert,
+      property_type: "industrial",
+      credential_ref: "synthetic QA only",
+      eligible: true,
+    };
+    expect((await call(editor, "experts", credentials)).status).toBe(403);
+    expect((await call(approver, "experts", { ...credentials, expert_id: approver })).status).toBe(
+      400,
+    );
+    expect((await call(approver, casePath + "/assign", { expert_id: expert })).status).toBe(400);
+    expect((await call(approver, "experts", credentials)).status).toBe(200);
+    expect((await call(approver, casePath + "/assign", { expert_id: expert })).status).toBe(200);
+    expect((await call(outsider, casePath + "/reviews")).status).toBe(404);
+    expect((await call(outsider, casePath + "/reviews", details)).status).toBe(403);
+    expect((await call(expert, casePath + "/reviews", details)).status).toBe(201);
+    expect(
+      (
+        await call(expert, "reviews/" + reviewId + "/approve", {
+          revision: 1,
+          attestation: "Synthetic approval",
+        })
+      ).status,
+    ).toBe(403);
+    const selfApproval = await call(expert, "reviews/" + reviewId + "/approve", {
+      revision: 1,
+      attestation: "Synthetic self-approval",
+    });
+    expect(selfApproval.status).toBe(403);
+    expect(await selfApproval.text()).toContain("An independent approver is required.");
+    expect((await call(approver, "reviews/" + reviewId + "/report", { lang: "en" })).status).toBe(
+      404,
+    );
+    expect(
+      (
+        await call(approver, "reviews/" + reviewId + "/approve", {
+          revision: 1,
+          attestation: "Synthetic independent approval",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(approver, "reviews/" + reviewId + "/approve", {
+          revision: 1,
+          attestation: "Stale revision",
+        })
+      ).status,
+    ).toBe(409);
+    expect((await call(approver, "reviews/" + reviewId + "/report", { lang: "en" })).status).toBe(
+      503,
+    );
+    active = true;
+    expect((await call(approver, "reviews/" + reviewId + "/report", { lang: "en" })).status).toBe(
+      201,
+    );
+    expect((await call(approver, "reviews/" + reviewId + "/report", { lang: "en" })).status).toBe(
+      200,
+    );
+    const read = await call(expert, "reports/" + reportId);
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as any).data.release_id).toBe(releaseId);
+    expect((await call(outsider, "reports/" + reportId)).status).toBe(404);
+    expect(actions).toContain("vastu.review.approve");
+    expect(actions).toContain("vastu.report.issue");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
