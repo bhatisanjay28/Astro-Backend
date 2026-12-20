@@ -134,6 +134,8 @@ function excerpt(text: string, max = 140): string {
 /* ------------------------------- writers ---------------------------------- */
 
 export interface NotifyEvent {
+  /** Specialized service requires qualified manual assignment. */
+  manualAssignment?: boolean;
   kind: NotifyRequestKind;
   requestId: string | null;
   requestLabel: string;
@@ -383,6 +385,7 @@ export async function onNewPublicRequest(
 ): Promise<void> {
   try {
     await notifyNewRequest(env, creds, event);
+    if (event.manualAssignment) return;
     const assigneeId = await pickAutoAssignee(creds, event.kind);
     if (!assigneeId || !event.requestId) return;
     const table =

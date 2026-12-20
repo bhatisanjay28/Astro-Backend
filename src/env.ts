@@ -18,6 +18,8 @@ export type Bindings = {
   SUPABASE_URL?: string;
   /** Supabase service-role key — server-only, Epic 0.4 */
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  /** Off until private storage, retention and trusted malware scanning are operationally verified. */
+  VASTU_UPLOADS_ENABLED?: string;
   /** Google Places (New) API key — birthplace pickers; proxied server-side so
    * the browser never sees it. Without it, /places/* falls back to the
    * cities table (same response shape). */
