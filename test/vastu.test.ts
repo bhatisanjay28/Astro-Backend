@@ -233,15 +233,28 @@ describe("Vastu publication boundary and role gates", () => {
 test("one-time plan invitation validates content, quarantines a valid upload and rejects replay", async () => {
   const original = globalThis.fetch;
   let state = "invited",
-    storageWrites = 0;
+    storageWrites = 0,
+    assignedEligible = true;
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
     const url = String(input),
       method = init?.method ?? "GET";
     if (url.includes("/audit_log")) return Response.json([{ id: "synthetic-heartbeat" }]);
+    if (url.includes("/consultation_requests"))
+      return Response.json([
+        { assignee_id: "synthetic-expert", vastu_details: { property_type: "residential" } },
+      ]);
+    if (url.includes("/vastu_expert_assignments"))
+      return Response.json(assignedEligible ? [{ expert_id: "synthetic-expert" }] : []);
     if (url.includes("/vastu_plan_uploads") && method === "GET")
       return Response.json(
         state === "invited"
-          ? [{ id: "00000000-0000-4000-8000-000000000001", object_key: "fixture/object" }]
+          ? [
+              {
+                id: "00000000-0000-4000-8000-000000000001",
+                object_key: "fixture/object",
+                request_id: "00000000-0000-4000-8000-000000000002",
+              },
+            ]
           : [],
       );
     if (url.includes("/vastu_plan_uploads") && method === "PATCH") {
@@ -281,6 +294,11 @@ test("one-time plan invitation validates content, quarantines a valid upload and
     const png = new Uint8Array([
       137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
     ]);
+    assignedEligible = false;
+    expect((await send(png)).status).toBe(403);
+    expect(state).toBe("invited");
+    expect(storageWrites).toBe(0);
+    assignedEligible = true;
     const result = await send(png);
     expect(result.status).toBe(201);
     expect(((await result.json()) as any).data.state).toBe("quarantine");

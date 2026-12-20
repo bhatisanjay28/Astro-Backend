@@ -4,6 +4,7 @@ import type { AppEnv } from "../../env";
 import { sha256Hex } from "../../lib/audit";
 import { rest, storage, supabaseCreds } from "../../lib/supabase";
 import {
+  hasEligiblePlanExpert,
   planHash,
   planMime,
   VASTU_MAX_PLAN_BYTES,
@@ -47,18 +48,32 @@ vastuUploadRoute.post(
     const now = new Date().toISOString();
     const lookup = await rest(
       creds,
-      `vastu_plan_uploads?invite_hash=eq.${hash}&state=eq.invited&consumed_at=is.null&expires_at=gt.${encodeURIComponent(now)}&select=id,object_key&limit=1`,
+      `vastu_plan_uploads?invite_hash=eq.${hash}&state=eq.invited&consumed_at=is.null&expires_at=gt.${encodeURIComponent(now)}&select=id,object_key,request_id&limit=1`,
     ).catch(() => null);
     if (!lookup?.ok)
       return c.json(
         { error: { code: "service_unavailable", message: "Upload service unavailable." } },
         503,
       );
-    const found = (await lookup.json()) as Array<{ id: string; object_key: string }>;
+    const found = (await lookup.json()) as Array<{
+      id: string;
+      object_key: string;
+      request_id: string;
+    }>;
     const invite = found[0];
     if (!invite)
       return c.json(
         { error: { code: "invalid_invitation", message: "Invalid or expired upload invitation." } },
+        403,
+      );
+    if (!(await hasEligiblePlanExpert(creds, invite.request_id)))
+      return c.json(
+        {
+          error: {
+            code: "invalid_invitation",
+            message: "A currently eligible assigned expert is required.",
+          },
+        },
         403,
       );
     if (!(await vastuScannerReady(creds)))

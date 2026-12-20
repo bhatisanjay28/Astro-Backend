@@ -6,6 +6,7 @@ import { requireCapability } from "../../../lib/admin-auth";
 import { sha256Hex, writeAudit } from "../../../lib/audit";
 import { rest, type SupabaseCreds, storage, supabaseCreds } from "../../../lib/supabase";
 import {
+  eligibleVastuExpert,
   planInvitationToken,
   VASTU_PLAN_BUCKET,
   vastuScannerReady,
@@ -647,7 +648,7 @@ adminVastuRoute.post(
       !id(record.assignee_id) ||
       !obj(record.vastu_details) ||
       !slug(record.vastu_details.property_type) ||
-      !(await eligibleExpert(creds, record.assignee_id, record.vastu_details.property_type))
+      !(await eligibleVastuExpert(creds, record.assignee_id, record.vastu_details.property_type))
     )
       return bad(c, "An assigned eligible expert is required before requesting a private plan.");
     if (!(await vastuScannerReady(creds))) return unavailable(c);
@@ -795,14 +796,6 @@ adminVastuRoute.post("/admin/vastu/experts", requireCapability("vastu.review"), 
   });
   return c.json({ data: result[0] });
 });
-async function eligibleExpert(creds: SupabaseCreds, expertId: string, propertyType: string) {
-  const now = encodeURIComponent(new Date().toISOString());
-  const eligible = await rows(
-    creds,
-    `vastu_expert_assignments?expert_id=eq.${expertId}&property_type=eq.${propertyType}&eligible=eq.true&or=(expires_at.is.null,expires_at.gt.${now})&select=expert_id&limit=1`,
-  );
-  return !!eligible?.length;
-}
 adminVastuRoute.post(
   "/admin/vastu/requests/:id/assign",
   requireCapability("inbox.write"),
@@ -828,7 +821,7 @@ adminVastuRoute.post(
       !(await caseAllowed(c, creds, requestId))
     )
       return missing(c);
-    if (!(await eligibleExpert(creds, input.expert_id, details.property_type)))
+    if (!(await eligibleVastuExpert(creds, input.expert_id, details.property_type)))
       return bad(c, "Expert is not approved for this property type.");
     const result = await rows(
       creds,
@@ -889,7 +882,7 @@ adminVastuRoute.post(
       existing.assignee_id !== reviewer ||
       !obj(details) ||
       !slug(details.property_type) ||
-      !(await eligibleExpert(creds, reviewer, details.property_type))
+      !(await eligibleVastuExpert(creds, reviewer, details.property_type))
     )
       return error(c, "forbidden", "Review requires an assigned, eligible Vastu expert.", 403);
     let properties = await rows(

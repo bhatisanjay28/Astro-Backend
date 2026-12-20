@@ -45,3 +45,48 @@ export async function vastuScannerReady(creds: SupabaseCreds): Promise<boolean> 
     return false;
   }
 }
+
+export async function eligibleVastuExpert(
+  creds: SupabaseCreds,
+  expertId: string,
+  propertyType: string,
+): Promise<boolean> {
+  const now = encodeURIComponent(new Date().toISOString());
+  try {
+    const response = await rest(
+      creds,
+      `vastu_expert_assignments?expert_id=eq.${encodeURIComponent(expertId)}&property_type=eq.${encodeURIComponent(propertyType)}&eligible=eq.true&or=(expires_at.is.null,expires_at.gt.${now})&select=expert_id&limit=1`,
+    );
+    return response.ok && ((await response.json()) as unknown[]).length === 1;
+  } catch {
+    return false;
+  }
+}
+
+/** An outstanding invitation authorizes intake only while the enquiry has an
+ * eligible assigned expert. Revocation or reassignment closes intake. */
+export async function hasEligiblePlanExpert(
+  creds: SupabaseCreds,
+  requestId: string,
+): Promise<boolean> {
+  try {
+    const response = await rest(
+      creds,
+      `consultation_requests?id=eq.${encodeURIComponent(requestId)}&select=assignee_id,vastu_details&limit=1`,
+    );
+    if (!response.ok) return false;
+    const [record] = (await response.json()) as Array<{
+      assignee_id?: unknown;
+      vastu_details?: { property_type?: unknown };
+    }>;
+    const expertId = record?.assignee_id,
+      propertyType = record?.vastu_details?.property_type;
+    return (
+      typeof expertId === "string" &&
+      typeof propertyType === "string" &&
+      (await eligibleVastuExpert(creds, expertId, propertyType))
+    );
+  } catch {
+    return false;
+  }
+}
