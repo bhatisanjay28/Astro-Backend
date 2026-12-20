@@ -353,3 +353,63 @@ export function evaluateCheck(input: CheckInput, release: Release) {
     findings,
   };
 }
+
+type RoomGuidance = {
+  space_type: string;
+  text: string;
+  recommendation?: { zones: CompassZone[]; basis: string; remedy: string };
+};
+
+/** Compare customary guidance independently from classical rule evaluation. */
+export function evaluateRoomGuidance(input: CheckInput, release: Release, sections: unknown) {
+  const guidance = new Map<string, RoomGuidance>();
+  if (Array.isArray(sections)) {
+    for (const section of sections) {
+      if (!record(section) || !slug(section.space_type) || !text(section.text)) continue;
+      const row: RoomGuidance = { space_type: section.space_type, text: section.text };
+      const rec = section.recommendation;
+      if (
+        record(rec) &&
+        Array.isArray(rec.zones) &&
+        rec.zones.length > 0 &&
+        rec.zones.every((zone) => zonesFor("compass8").includes(zone)) &&
+        new Set(rec.zones).size === rec.zones.length &&
+        text(rec.basis) &&
+        text(rec.remedy)
+      ) {
+        row.recommendation = { zones: rec.zones, basis: rec.basis, remedy: rec.remedy };
+      }
+      guidance.set(row.space_type, row);
+    }
+  }
+  const evaluation = evaluateCheck(input, release);
+  const spaces = new Map(
+    input.floors.flatMap((floor) => floor.spaces.map((space) => [space.key, space] as const)),
+  );
+  const summary = { aligns: 0, different: 0, uncertain: 0, unavailable: 0 };
+  const findings = evaluation.findings.map((finding) => {
+    const row = guidance.get(finding.space_type);
+    const direction = spaces.get(finding.space_key)?.direction;
+    const measurement = direction ? classifyDirection({ ...direction, model: "compass8" }) : null;
+    const recommendation = row?.recommendation;
+    const comparison = !recommendation
+      ? "unavailable"
+      : input.scope === "plot" || measurement?.confidence !== "resolved"
+        ? "uncertain"
+        : recommendation.zones.includes(measurement.candidates[0]!)
+          ? "aligns"
+          : "different";
+    summary[comparison] += 1;
+    return {
+      ...finding,
+      guidance: row?.text ?? null,
+      recommendation: recommendation ? { ...recommendation, comparison } : null,
+      visual_zone:
+        input.scope !== "plot" && measurement?.confidence === "resolved"
+          ? measurement.candidates[0]
+          : null,
+      comparison,
+    };
+  });
+  return { ...evaluation, findings, summary };
+}

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   classifyDirection,
-  evaluateCheck,
+  evaluateRoomGuidance,
   parseCheck,
   parseDirection,
   parseRelease,
@@ -90,22 +90,10 @@ vastuRoute.post("/vastu/evaluate", async (c) => {
   ).catch(() => null);
   const guidanceRows = guidanceResponse?.ok
     ? ((await guidanceResponse.json().catch(() => [])) as Array<{
-        sections?: Array<{ space_type: string; text: string }>;
+        sections?: unknown;
       }>)
     : [];
-  const guidance = new Map(
-    (guidanceRows[0]?.sections ?? []).map((section) => [section.space_type, section.text]),
-  );
-  const evaluation = evaluateCheck(input, release);
-  return c.json({
-    data: {
-      ...evaluation,
-      findings: evaluation.findings.map((finding) => ({
-        ...finding,
-        guidance: guidance.get(finding.space_type) ?? null,
-      })),
-    },
-  });
+  return c.json({ data: evaluateRoomGuidance(input, release, guidanceRows[0]?.sections) });
 });
 
 vastuRoute.get("/vastu/pages/:slug", async (c) => {

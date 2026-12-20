@@ -3,6 +3,7 @@ import app from "../src/app";
 import {
   classifyDirection,
   evaluateCheck,
+  evaluateRoomGuidance,
   parseCheck,
   parseDirection,
   parseRelease,
@@ -85,6 +86,50 @@ describe("Vastu neutral geometry", () => {
 });
 
 describe("Scoped rule release", () => {
+  test("customary recommendations compare resolved sectors, preserve missing measurements, and retain classical provenance", () => {
+    const release = parseRelease(snapshot())!;
+    const input = parseCheck(
+      {
+        property_type: "residential",
+        scope: "unit",
+        lang: "en",
+        floors: [
+          {
+            key: "floor-one",
+            spaces: [
+              { key: "match", type: "kitchen", direction: measurement(135) },
+              { key: "difference", type: "kitchen", direction: measurement(0) },
+              { key: "unknown", type: "kitchen", direction: null },
+              { key: "ambiguous", type: "kitchen", direction: measurement(22.5, 5) },
+              { key: "invalid", type: "toilet", direction: measurement(270) },
+            ],
+          },
+        ],
+      },
+      release,
+    )!;
+    const result = evaluateRoomGuidance(input, release, [
+      {
+        space_type: "kitchen",
+        text: "Kitchen guidance",
+        recommendation: {
+          zones: ["SE", "NW"],
+          basis: "Customary",
+          remedy: "Organize movable items",
+        },
+      },
+      {
+        space_type: "toilet",
+        text: "Washroom guidance",
+        recommendation: { zones: ["invalid"], basis: "Customary", remedy: "Invalid data" },
+      },
+    ]);
+    expect(result.summary).toEqual({ aligns: 1, different: 1, uncertain: 2, unavailable: 1 });
+    expect(result.findings.map((f) => f.visual_zone)).toEqual(["SE", "N", null, null, "W"]);
+    expect(result.findings[2]?.recommendation?.remedy).toBe("Organize movable items");
+    expect(result.findings[0]?.observations[0]?.evidence_status).toBe("VERIFIED");
+    expect(result.findings[4]?.recommendation).toBeNull();
+  });
   test("rejects weak and malformed evidence", () => {
     const data = snapshot();
     expect(parseRelease(data)).not.toBeNull();
