@@ -1,12 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import {
-  classifyDirection,
-  evaluateRoomGuidance,
-  parseCheck,
-  parseDirection,
-  parseRelease,
-} from "../../engine/vastu";
+import { classifyDirection, parseCheck, parseDirection, parseRelease } from "../../engine/vastu";
+import { type AreaRow, allowedAreas, evaluateAreas, planCheckInput } from "../../engine/vastu-area";
 import type { AppEnv } from "../../env";
 import { rest, supabaseCreds } from "../../lib/supabase";
 
@@ -78,22 +73,34 @@ vastuRoute.post("/vastu/evaluate", async (c) => {
       },
       503,
     );
-  const input = parseCheck(raw, release);
+  const record = raw as Record<string, unknown>;
+  const input = parseCheck(record.plan === undefined ? raw : planCheckInput(record), release);
   if (!input)
     return c.json(
       { error: { code: "validation_error", message: "Invalid property, floor or room input." } },
       400,
     );
-  const guidanceResponse = await rest(
+  const areasResponse = await rest(
     creds,
-    `vastu_pages?slug=eq.room-guide&lang=eq.${input.lang}&status=eq.published&select=sections&limit=1`,
+    `vastu_area_catalog?enabled=eq.true&property_type=eq.${input.property_type}&select=*`,
   ).catch(() => null);
-  const guidanceRows = guidanceResponse?.ok
-    ? ((await guidanceResponse.json().catch(() => [])) as Array<{
-        sections?: unknown;
-      }>)
-    : [];
-  return c.json({ data: evaluateRoomGuidance(input, release, guidanceRows[0]?.sections) });
+  if (!areasResponse?.ok)
+    return c.json(
+      { error: { code: "service_unavailable", message: "Area catalogue unavailable." } },
+      503,
+    );
+  const areas = (await areasResponse.json()) as AreaRow[];
+  if (!allowedAreas(input, areas))
+    return c.json(
+      {
+        error: {
+          code: "validation_error",
+          message: "Area is not available for this property or scope.",
+        },
+      },
+      400,
+    );
+  return c.json({ data: evaluateAreas(input, release, areas) });
 });
 
 vastuRoute.get("/vastu/pages/:slug", async (c) => {
@@ -119,7 +126,38 @@ vastuRoute.get("/vastu/pages/:slug", async (c) => {
       { error: { code: "service_unavailable", message: "Vastu content is unavailable." } },
       503,
     );
-  const result = (await response.json().catch(() => null)) as unknown[] | null;
+  const result = (await response.json().catch(() => null)) as Record<string, unknown>[] | null;
+  if (slug === "room-guide" && result?.[0]) {
+    const areasResponse = await rest(
+      creds,
+      "vastu_area_catalog?enabled=eq.true&select=*&order=property_type,sort_order",
+    ).catch(() => null);
+    if (!areasResponse?.ok)
+      return c.json(
+        { error: { code: "service_unavailable", message: "Area guide unavailable." } },
+        503,
+      );
+    const areas = (await areasResponse.json()) as AreaRow[];
+    result[0].title = lang === "hi" ? "वास्तु क्षेत्र मार्गदर्शिका" : "Vastu area guide";
+    result[0].sections = areas.map((a) => ({
+      property_type: a.property_type,
+      title: lang === "hi" ? a.label_hi : a.label_en,
+      text: lang === "hi" ? a.guidance_hi : a.guidance_en,
+      status: a.status,
+      school: a.school,
+      remedy: lang === "hi" ? a.remedy_hi : a.remedy_en,
+      sources: a.source_refs,
+      ...(a.status === "VERIFIED"
+        ? {
+            recommendation: {
+              zones: a.directions,
+              basis: a.school,
+              remedy: lang === "hi" ? a.remedy_hi : a.remedy_en,
+            },
+          }
+        : {}),
+    }));
+  }
   return result?.[0]
     ? c.json({ data: result[0] })
     : c.json({ error: { code: "not_found", message: "No published Vastu content." } }, 404);
@@ -131,23 +169,31 @@ vastuRoute.get("/vastu/catalog", async (c) => {
       { error: { code: "service_unavailable", message: "Vastu catalog is unavailable." } },
       503,
     );
-  const [properties, spaces] = await Promise.all([
+  const [properties, spaces, areas] = await Promise.all([
     rest(
       creds,
-      "vastu_property_types?enabled=eq.true&select=slug,parent_slug,label_en,label_hi&order=sort_order",
+      "vastu_property_types?enabled=eq.true&select=slug,parent_slug,label_en,label_hi,subtypes&order=sort_order",
     ).catch(() => null),
     rest(
       creds,
       "vastu_space_types?enabled=eq.true&select=slug,label_en,label_hi,safety_sensitive&order=slug",
     ).catch(() => null),
+    rest(
+      creds,
+      "vastu_area_catalog?enabled=eq.true&select=property_type,space_type,label_en,label_hi,scopes,status,sort_order&order=sort_order",
+    ).catch(() => null),
   ]);
-  if (!properties?.ok || !spaces?.ok)
+  if (!properties?.ok || !spaces?.ok || !areas?.ok)
     return c.json(
       { error: { code: "service_unavailable", message: "Vastu catalog is unavailable." } },
       503,
     );
   return c.json({
-    data: { property_types: await properties.json(), space_types: await spaces.json() },
+    data: {
+      property_types: await properties.json(),
+      space_types: await spaces.json(),
+      areas: await areas.json(),
+    },
   });
 });
 
@@ -175,3 +221,4 @@ vastuRoute.get("/vastu/release", async (c) => {
     ? c.json({ data: { version: release.version } })
     : c.json({ error: { code: "not_found", message: "No active Vastu release." } }, 404);
 });
+

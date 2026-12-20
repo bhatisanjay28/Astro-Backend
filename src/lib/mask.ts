@@ -60,6 +60,10 @@ export function maskRequestRow<T extends Record<string, unknown>>(
   fields: { phone?: string; email?: string; birth?: string; consent?: string },
 ): MaskedRow<T> {
   const out: Record<string, unknown> = { ...row };
+  if (!fullPii) {
+    delete out.vastu_details;
+    delete out.vastu_plan_uploads;
+  }
   let anyMasked = false;
   if (fields.phone && typeof row[fields.phone] !== "undefined") {
     // read_pii holders see the raw value; masking helpers only run for
@@ -88,3 +92,4 @@ export function maskRequestRow<T extends Record<string, unknown>>(
   }
   return { ...out, pii_masked: anyMasked } as MaskedRow<T>;
 }
+

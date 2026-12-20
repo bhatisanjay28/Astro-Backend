@@ -527,6 +527,47 @@ adminVastuRoute.get("/admin/vastu/pages", requireCapability("vastu.read"), async
   const result = await rows(creds, "vastu_pages?select=*&order=slug.asc,lang.asc&limit=100");
   return result ? c.json({ data: result }) : unavailable(c);
 });
+adminVastuRoute.get("/admin/vastu/areas", requireCapability("vastu.read"), async (c) => {
+  const creds = supabaseCreds(c);
+  if (!creds) return unavailable(c);
+  const result = await rows(
+    creds,
+    "vastu_area_catalog?select=*&order=property_type,sort_order&limit=200",
+  );
+  return result ? c.json({ data: result }) : unavailable(c);
+});
+adminVastuRoute.patch(
+  "/admin/vastu/areas/:property/:space",
+  requireCapability("vastu.publish"),
+  async (c) => {
+    const creds = supabaseCreds(c);
+    if (!creds) return unavailable(c);
+    const property = c.req.param("property"),
+      space = c.req.param("space"),
+      input = await body(c);
+    if (!slug(property) || !slug(space) || !input) return bad(c, "Invalid area.");
+    const fields = [
+      "label_en",
+      "label_hi",
+      "guidance_en",
+      "guidance_hi",
+      "remedy_en",
+      "remedy_hi",
+    ] as const;
+    if (!fields.every((key) => string(input[key], 4000)))
+      return bad(c, "Complete bilingual area text is required.");
+    const result = await rows(
+      creds,
+      `vastu_area_catalog?property_type=eq.${property}&space_type=eq.${space}`,
+      write("PATCH", Object.fromEntries(fields.map((key) => [key, input[key]]))),
+    );
+    if (!result?.[0]) return missing(c);
+    await audit(c, creds, "vastu.area.edit", "vastu_area_catalog", property + "/" + space, {
+      fields,
+    });
+    return c.json({ data: result[0] });
+  },
+);
 adminVastuRoute.post(
   "/admin/vastu/pages/:slug/:lang/publish",
   requireCapability("vastu.publish"),
@@ -1051,3 +1092,4 @@ adminVastuRoute.get(
     return c.json({ data: result });
   },
 );
+

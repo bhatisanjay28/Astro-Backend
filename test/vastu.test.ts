@@ -279,11 +279,14 @@ test("one-time plan invitation validates content, quarantines a valid upload and
   const original = globalThis.fetch;
   let state = "invited",
     storageWrites = 0,
-    assignedActive = true;
+    assignedActive = true,
+    channel = "staff_invite",
+    scannerReady = true;
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
     const url = String(input),
       method = init?.method ?? "GET";
-    if (url.includes("/audit_log")) return Response.json([{ id: "synthetic-heartbeat" }]);
+    if (url.includes("/audit_log"))
+      return Response.json(scannerReady ? [{ id: "synthetic-heartbeat" }] : []);
     if (url.includes("/consultation_requests"))
       return Response.json([
         { assignee_id: "synthetic-staff", vastu_details: { property_type: "residential" } },
@@ -300,6 +303,7 @@ test("one-time plan invitation validates content, quarantines a valid upload and
                 id: "00000000-0000-4000-8000-000000000001",
                 object_key: "fixture/object",
                 request_id: "00000000-0000-4000-8000-000000000002",
+                intake_channel: channel,
               },
             ]
           : [],
@@ -353,6 +357,17 @@ test("one-time plan invitation validates content, quarantines a valid upload and
     expect(storageWrites).toBe(1);
     expect((await send(png)).status).toBe(403);
     expect(storageWrites).toBe(1);
+    state = "invited";
+    channel = "public_enquiry";
+    assignedActive = false;
+    scannerReady = false;
+    expect((await send(png)).status).toBe(503);
+    expect(storageWrites).toBe(1);
+    scannerReady = true;
+    expect((await send(png)).status).toBe(201);
+    expect(state).toBe("quarantine");
+    expect(storageWrites).toBe(2);
+    expect((await send(png)).status).toBe(403);
   } finally {
     globalThis.fetch = original;
   }
@@ -841,3 +856,4 @@ test("plan scanner freshness is mandatory and fails closed on a missing or unava
     globalThis.fetch = original;
   }
 });
+

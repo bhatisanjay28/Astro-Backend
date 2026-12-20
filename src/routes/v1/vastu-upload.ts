@@ -48,7 +48,7 @@ vastuUploadRoute.post(
     const now = new Date().toISOString();
     const lookup = await rest(
       creds,
-      `vastu_plan_uploads?invite_hash=eq.${hash}&state=eq.invited&consumed_at=is.null&expires_at=gt.${encodeURIComponent(now)}&select=id,object_key,request_id&limit=1`,
+      `vastu_plan_uploads?invite_hash=eq.${hash}&state=eq.invited&consumed_at=is.null&expires_at=gt.${encodeURIComponent(now)}&select=id,object_key,request_id,intake_channel&limit=1`,
     ).catch(() => null);
     if (!lookup?.ok)
       return c.json(
@@ -59,6 +59,7 @@ vastuUploadRoute.post(
       id: string;
       object_key: string;
       request_id: string;
+      intake_channel?: string;
     }>;
     const invite = found[0];
     if (!invite)
@@ -66,7 +67,10 @@ vastuUploadRoute.post(
         { error: { code: "invalid_invitation", message: "Invalid or expired upload invitation." } },
         403,
       );
-    if (!(await hasAssignedPlanStaff(creds, invite.request_id)))
+    if (
+      invite.intake_channel !== "public_enquiry" &&
+      !(await hasAssignedPlanStaff(creds, invite.request_id))
+    )
       return c.json(
         {
           error: {
@@ -177,3 +181,4 @@ vastuUploadRoute.post(
     return c.json({ data: { id: invite.id, state: "quarantine" } }, 201);
   },
 );
+

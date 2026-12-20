@@ -9,12 +9,15 @@
  * best-effort via waitUntil, never part of the visitor's response.
  */
 import { Hono } from "hono";
+import { planCheckInput } from "../../engine/vastu-area";
 import type { AppEnv } from "../../env";
+import { sha256Hex } from "../../lib/audit";
 import { clientIp } from "../../lib/client-ip";
 import { onNewPublicRequest } from "../../lib/inbox-notify";
 import { parseValidatedPhone } from "../../lib/phone";
-import { fetchWithTimeout, supabaseCreds } from "../../lib/supabase";
+import { fetchWithTimeout, rest, supabaseCreds } from "../../lib/supabase";
 import { captchaRequired, verifyTurnstile } from "../../lib/turnstile";
+import { planInvitationToken, vastuScannerReady } from "../../lib/vastu-upload";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_MESSAGE_LEN = 2000;
@@ -81,15 +84,58 @@ function parseVastuDetails(value: unknown) {
     v.city.trim().length < 2 ||
     v.city.length > 100 ||
     v.privacy_consent !== true ||
-    v.notice_version !== "vastu-enquiry-v1"
+    !["vastu-enquiry-v1", "vastu-enquiry-v2"].includes(String(v.notice_version))
   )
     return null;
-  return {
+  const details = {
     property_type: v.property_type,
     city: v.city.trim(),
     lang: v.lang,
     privacy_consent: true,
-    notice_version: "vastu-enquiry-v1",
+    notice_version: v.notice_version,
+  };
+  if (v.notice_version === "vastu-enquiry-v1") return details;
+  if (
+    typeof v.property_subtype !== "string" ||
+    !/^[a-z-]{2,30}$/.test(v.property_subtype) ||
+    !["buying", "building", "renovating", "existing"].includes(String(v.purpose)) ||
+    !["phone", "video", "site-visit"].includes(String(v.consultation_mode)) ||
+    (v.entrance_facing !== undefined &&
+      ![
+        "N",
+        "NNE",
+        "NE",
+        "ENE",
+        "E",
+        "ESE",
+        "SE",
+        "SSE",
+        "S",
+        "SSW",
+        "SW",
+        "WSW",
+        "W",
+        "WNW",
+        "NW",
+        "NNW",
+        "unknown",
+      ].includes(String(v.entrance_facing))) ||
+    (v.approximate_area !== undefined &&
+      (typeof v.approximate_area !== "number" ||
+        !Number.isFinite(v.approximate_area) ||
+        v.approximate_area <= 0 ||
+        v.approximate_area > 1e9 ||
+        !["sqft", "sqm"].includes(String(v.area_unit))))
+  )
+    return null;
+  return {
+    ...details,
+    property_subtype: v.property_subtype,
+    purpose: v.purpose,
+    consultation_mode: v.consultation_mode,
+    entrance_facing: v.entrance_facing ?? "unknown",
+    approximate_area: v.approximate_area ?? null,
+    area_unit: v.approximate_area === undefined ? null : v.area_unit,
   };
 }
 export const requestsRoute = new Hono<AppEnv>();
@@ -110,6 +156,8 @@ requestsRoute.post("/requests/consultation", async (c) => {
     preferred_time?: unknown;
     birth_details_consent?: unknown;
     vastu_details?: unknown;
+    plan_upload_consent?: unknown;
+    plan_geometry?: unknown;
   };
   try {
     body = await c.req.json();
@@ -153,6 +201,39 @@ requestsRoute.post("/requests/consultation", async (c) => {
   }
 
   const p = personFields(body);
+  const creds = supabaseCreds(c);
+  let planGeometry: Record<string, unknown> | null = null;
+  if (vastu && body.plan_upload_consent === true && body.plan_geometry !== undefined) {
+    const geometry = body.plan_geometry as Record<string, unknown>;
+    const calculated = geometry && typeof geometry === "object" ? planCheckInput(geometry) : null;
+    if (
+      !calculated ||
+      geometry.property_type !== vastu.property_type ||
+      !["unit", "building", "property", "site", "plot"].includes(String(geometry.scope))
+    )
+      return c.json(
+        { error: { code: "validation_error", message: "Invalid floor plan annotations." } },
+        400,
+      );
+    planGeometry = calculated;
+  }
+  if (vastu && "property_subtype" in vastu && creds) {
+    const response = await rest(
+      creds,
+      `vastu_property_types?slug=eq.${vastu.property_type}&enabled=eq.true&select=subtypes&limit=1`,
+    ).catch(() => null);
+    if (!response?.ok)
+      return c.json(
+        { error: { code: "service_unavailable", message: "Property catalogue unavailable." } },
+        503,
+      );
+    const [row] = (await response.json()) as { subtypes?: { slug: string }[] }[];
+    if (!row?.subtypes?.some((s) => s.slug === vastu.property_subtype))
+      return c.json(
+        { error: { code: "validation_error", message: "Invalid property subtype." } },
+        400,
+      );
+  }
   let astrologerId: string | null = null;
   if (!vastu && typeof body.astrologer_slug === "string" && body.astrologer_slug.trim()) {
     const res = await fetchWithTimeout(
@@ -181,7 +262,15 @@ requestsRoute.post("/requests/consultation", async (c) => {
         : null,
     birth_details: null,
     birth_details_consent: !vastu && body.birth_details_consent === true,
-    ...(vastu ? { vastu_details: { ...vastu, consent_at: new Date().toISOString() } } : {}),
+    ...(vastu
+      ? {
+          vastu_details: {
+            ...vastu,
+            consent_at: new Date().toISOString(),
+            ...(planGeometry ? { plan_geometry: planGeometry } : {}),
+          },
+        }
+      : {}),
     message: p.message,
   };
   const res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/consultation_requests`, {
@@ -205,8 +294,33 @@ requestsRoute.post("/requests/consultation", async (c) => {
   }
   const rows = (await res.json()) as Array<{ id: string }>;
   const requestId = rows[0]?.id ?? null;
+  let planUpload: { token: string; expires_at: string } | null = null;
+  if (
+    requestId &&
+    vastu &&
+    body.plan_upload_consent === true &&
+    creds &&
+    c.env.VASTU_UPLOADS_ENABLED === "true" &&
+    (await vastuScannerReady(creds))
+  ) {
+    const token = planInvitationToken(),
+      id = crypto.randomUUID(),
+      expires_at = new Date(Date.now() + 30 * 60000).toISOString();
+    const invite = await rest(creds, "vastu_plan_uploads", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        id,
+        request_id: requestId,
+        object_key: `${requestId}/${id}`,
+        invite_hash: await sha256Hex(token),
+        expires_at,
+        intake_channel: "public_enquiry",
+      }),
+    }).catch(() => null);
+    if (invite?.ok) planUpload = { token, expires_at };
+  }
   if (requestId) {
-    const creds = supabaseCreds(c);
     if (creds) {
       // off the response path (Workers keeps it alive via waitUntil; plain
       // Bun/test runtimes fall back to a floating promise — the hook never
@@ -234,6 +348,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
     {
       data: {
         id: requestId,
+        ...(vastu && body.plan_upload_consent === true ? { plan_upload: planUpload } : {}),
         status: "received",
         note: vastu
           ? "Your Vastu enquiry is saved and available for staff review."
@@ -379,3 +494,4 @@ requestsRoute.post("/requests/puja", async (c) => {
     201,
   );
 });
+

@@ -80,7 +80,7 @@ const REQUEST_KINDS: Record<"consultation" | "puja", RequestKindSpec> = {
   consultation: {
     table: "consultation_requests",
     kind: "consultation",
-    columns: `id,name,phone,email,topic,preferred_date,preferred_time,birth_details,birth_details_consent,message,status,priority,created_at,updated_at,${WORKFLOW_COLUMNS}`,
+    columns: `id,name,phone,email,topic,preferred_date,preferred_time,birth_details,birth_details_consent,vastu_details,message,status,priority,created_at,updated_at,${WORKFLOW_COLUMNS}`,
     dateColumn: "preferred_date",
     mask: {
       phone: "phone",
@@ -863,6 +863,13 @@ async function requestDetailResponse(
   const notes = await restList(creds, notesPath(kind, id));
   const noteRows = notes.ok ? notes.rows : [];
   const attachments = await attachmentsFor(creds, kind, id);
+  if (pii && kind === "consultation" && row.vastu_details) {
+    const plans = await restList(
+      creds,
+      `vastu_plan_uploads?request_id=eq.${encodeURIComponent(id)}&select=id,state,mime,size_bytes,created_at&order=created_at.desc`,
+    );
+    row.vastu_plan_uploads = plans.ok ? plans.rows : [];
+  }
   const assignee = row.assignee_id ? await fetchStaffRow(creds, String(row.assignee_id)) : null;
 
   // First read marks read (AC 1) — the *_touch trigger bumps updated_at, so
@@ -1695,3 +1702,4 @@ adminInboxRoute.get("/admin/attachments/:id/url", async (c) => {
 /* ------------------------- reopen helper (exported shape) ------------------ */
 // (reopen authorization rides on the capability list via canReopen(); the
 // workflow's own transitions gate whether "new" is reachable at all.)
+

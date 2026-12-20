@@ -242,7 +242,7 @@ export function parseRelease(value: unknown): Release | null {
 
 export type CheckInput = {
   property_type: string;
-  scope: "plot" | "building" | "unit";
+  scope: "plot" | "building" | "unit" | "property" | "site";
   lang: "en" | "hi";
   floors: {
     key: string;
@@ -254,7 +254,7 @@ export function parseCheck(value: unknown, release: Release): CheckInput | null 
     !record(value) ||
     !slug(value.property_type) ||
     !release.property_types.includes(value.property_type) ||
-    (value.scope !== "plot" && value.scope !== "building" && value.scope !== "unit") ||
+    !["plot", "building", "unit", "property", "site"].includes(String(value.scope)) ||
     (value.lang !== "en" && value.lang !== "hi") ||
     !Array.isArray(value.floors) ||
     value.floors.length < 1 ||
@@ -293,7 +293,12 @@ export function parseCheck(value: unknown, release: Release): CheckInput | null 
     }
     floors.push({ key: floor.key, spaces });
   }
-  return { property_type: value.property_type, scope: value.scope, lang: value.lang, floors };
+  return {
+    property_type: value.property_type,
+    scope: value.scope as CheckInput["scope"],
+    lang: value.lang,
+    floors,
+  };
 }
 
 export function evaluateCheck(input: CheckInput, release: Release) {
@@ -317,10 +322,16 @@ export function evaluateCheck(input: CheckInput, release: Release) {
               (r) =>
                 r.property_type === input.property_type &&
                 r.space_type === space.type &&
-                r.predicate.model === measurement.model,
+                space.direction !== null &&
+                classifyDirection({ ...space.direction, model: r.predicate.model }).confidence ===
+                  "resolved",
             );
       const observations = rules.map((r) => {
-        const aligned = r.predicate.zones.includes(measurement.candidates[0] as CompassZone);
+        const ruleMeasurement = classifyDirection({
+          ...space.direction!,
+          model: r.predicate.model,
+        });
+        const aligned = r.predicate.zones.includes(ruleMeasurement.candidates[0] as CompassZone);
         const copy = r.copy[input.lang];
         return {
           rule_key: r.rule_key,
@@ -413,3 +424,4 @@ export function evaluateRoomGuidance(input: CheckInput, release: Release, sectio
   });
   return { ...evaluation, findings, summary };
 }
+
