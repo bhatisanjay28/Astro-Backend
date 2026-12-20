@@ -89,14 +89,23 @@ vastuRoute.post("/vastu/evaluate", async (c) => {
     `vastu_pages?slug=eq.room-guide&lang=eq.${input.lang}&status=eq.published&select=sections&limit=1`,
   ).catch(() => null);
   const guidanceRows = guidanceResponse?.ok
-    ? (await guidanceResponse.json().catch(() => [])) as Array<{ sections?: Array<{ space_type: string; text: string }> }>
+    ? ((await guidanceResponse.json().catch(() => [])) as Array<{
+        sections?: Array<{ space_type: string; text: string }>;
+      }>)
     : [];
-  const guidance = new Map((guidanceRows[0]?.sections ?? []).map((section) => [section.space_type, section.text]));
+  const guidance = new Map(
+    (guidanceRows[0]?.sections ?? []).map((section) => [section.space_type, section.text]),
+  );
   const evaluation = evaluateCheck(input, release);
-  return c.json({ data: {
-    ...evaluation,
-    findings: evaluation.findings.map((finding) => ({ ...finding, guidance: guidance.get(finding.space_type) ?? null })),
-  } });
+  return c.json({
+    data: {
+      ...evaluation,
+      findings: evaluation.findings.map((finding) => ({
+        ...finding,
+        guidance: guidance.get(finding.space_type) ?? null,
+      })),
+    },
+  });
 });
 
 vastuRoute.get("/vastu/pages/:slug", async (c) => {

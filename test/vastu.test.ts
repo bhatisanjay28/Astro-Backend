@@ -244,7 +244,9 @@ test("one-time plan invitation validates content, quarantines a valid upload and
         { assignee_id: "synthetic-staff", vastu_details: { property_type: "residential" } },
       ]);
     if (url.includes("/admin_users"))
-      return Response.json(assignedActive ? [{ user_id: "synthetic-staff", role: "booking_manager" }] : []);
+      return Response.json(
+        assignedActive ? [{ user_id: "synthetic-staff", role: "booking_manager" }] : [],
+      );
     if (url.includes("/vastu_plan_uploads") && method === "GET")
       return Response.json(
         state === "invited"

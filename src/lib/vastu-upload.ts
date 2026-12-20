@@ -1,5 +1,5 @@
-import { rest, type SupabaseCreds } from "./supabase";
 import { fetchNotifiableAdmins } from "./inbox-notify";
+import { rest, type SupabaseCreds } from "./supabase";
 
 /** Private upload primitives. Signatures only establish nominal format, not malware safety. */
 export const VASTU_MAX_PLAN_BYTES = 5 * 1024 * 1024;
