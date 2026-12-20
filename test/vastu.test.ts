@@ -183,7 +183,7 @@ describe("Private plan intake", () => {
     expect(missingConsent.status).toBe(400);
     const noToken = await app.request(
       "/api/v1/vastu/uploads",
-      { method: "POST", headers: { "X-Vastu-Consent": "vastu-plan-v1" }, body: "fixture" },
+      { method: "POST", headers: { "X-Vastu-Consent": "vastu-plan-v2" }, body: "fixture" },
       {
         VASTU_UPLOADS_ENABLED: "true",
         SUPABASE_URL: "https://example.com",
@@ -237,6 +237,7 @@ test("one-time plan invitation validates content, quarantines a valid upload and
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
     const url = String(input),
       method = init?.method ?? "GET";
+    if (url.includes("/audit_log")) return Response.json([{ id: "synthetic-heartbeat" }]);
     if (url.includes("/vastu_plan_uploads") && method === "GET")
       return Response.json(
         state === "invited"
@@ -267,7 +268,7 @@ test("one-time plan invitation validates content, quarantines a valid upload and
           method: "POST",
           headers: {
             Authorization: `Bearer ${"a".repeat(64)}`,
-            "X-Vastu-Consent": "vastu-plan-v1",
+            "X-Vastu-Consent": "vastu-plan-v2",
             "Content-Type": "image/png",
           },
           body: data,

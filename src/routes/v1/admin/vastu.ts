@@ -5,7 +5,11 @@ import type { AppEnv, AppEnvWithAdmin } from "../../../env";
 import { requireCapability } from "../../../lib/admin-auth";
 import { sha256Hex, writeAudit } from "../../../lib/audit";
 import { rest, type SupabaseCreds, storage, supabaseCreds } from "../../../lib/supabase";
-import { planInvitationToken, VASTU_PLAN_BUCKET } from "../../../lib/vastu-upload";
+import {
+  planInvitationToken,
+  VASTU_PLAN_BUCKET,
+  vastuScannerReady,
+} from "../../../lib/vastu-upload";
 
 type Row = Record<string, unknown>;
 type Ctx = Context<AppEnv & AppEnvWithAdmin>;
@@ -542,6 +546,7 @@ adminVastuRoute.post(
       `vastu_pages?slug=eq.${page}&lang=eq.${lang}&status=eq.draft`,
       write("PATCH", {
         status: "published",
+        review_method: "staff",
         reviewed_by: c.get("admin").userId,
         reviewed_at: new Date().toISOString(),
         review_note: input.attestation,
@@ -631,7 +636,21 @@ adminVastuRoute.post(
     if (!creds || c.env.VASTU_UPLOADS_ENABLED !== "true") return unavailable(c);
     const requestId = c.req.param("id");
     if (!id(requestId)) return bad(c, "Invalid request.");
-    if (!(await caseAllowed(c, creds, requestId))) return missing(c);
+    if (!(await caseAllowed(c, creds, requestId, true))) return missing(c);
+    const assigned = await rows(
+      creds,
+      `consultation_requests?id=eq.${requestId}&select=assignee_id,vastu_details&limit=1`,
+    );
+    const record = assigned?.[0];
+    if (
+      !record ||
+      !id(record.assignee_id) ||
+      !obj(record.vastu_details) ||
+      !slug(record.vastu_details.property_type) ||
+      !(await eligibleExpert(creds, record.assignee_id, record.vastu_details.property_type))
+    )
+      return bad(c, "An assigned eligible expert is required before requesting a private plan.");
+    if (!(await vastuScannerReady(creds))) return unavailable(c);
     const token = planInvitationToken(),
       uploadId = crypto.randomUUID();
     const result = await rows(

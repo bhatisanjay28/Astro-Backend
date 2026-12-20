@@ -8,6 +8,7 @@ import {
   planMime,
   VASTU_MAX_PLAN_BYTES,
   VASTU_PLAN_BUCKET,
+  vastuScannerReady,
 } from "../../lib/vastu-upload";
 
 export const vastuUploadRoute = new Hono<AppEnv>();
@@ -31,7 +32,7 @@ vastuUploadRoute.post(
         { error: { code: "service_unavailable", message: "Secure plan intake is not available." } },
         503,
       );
-    if (c.req.header("X-Vastu-Consent") !== "vastu-plan-v1")
+    if (c.req.header("X-Vastu-Consent") !== "vastu-plan-v2")
       return c.json(
         { error: { code: "consent_required", message: "Explicit plan consent is required." } },
         400,
@@ -60,6 +61,16 @@ vastuUploadRoute.post(
         { error: { code: "invalid_invitation", message: "Invalid or expired upload invitation." } },
         403,
       );
+    if (!(await vastuScannerReady(creds)))
+      return c.json(
+        {
+          error: {
+            code: "service_unavailable",
+            message: "Secure plan scanning is temporarily unavailable.",
+          },
+        },
+        503,
+      );
     const body = await c.req.arrayBuffer();
     const mime = planMime(new Uint8Array(body));
     if (!mime || c.req.header("Content-Type") !== mime)
@@ -76,7 +87,7 @@ vastuUploadRoute.post(
       state: "uploading",
       consumed_at: now,
       consent_at: now,
-      notice_version: "vastu-plan-v1",
+      notice_version: "vastu-plan-v2",
       mime,
       size_bytes: body.byteLength,
       sha256: await planHash(body),

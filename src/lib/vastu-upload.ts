@@ -1,3 +1,5 @@
+import { rest, type SupabaseCreds } from "./supabase";
+
 /** Private upload primitives. Signatures only establish nominal format, not malware safety. */
 export const VASTU_MAX_PLAN_BYTES = 5 * 1024 * 1024;
 export const VASTU_PLAN_BUCKET = "vastu-plans";
@@ -28,4 +30,18 @@ export function planInvitationToken(): string {
 export async function planHash(bytes: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** A missed scanner/retention run closes intake until a successful run returns. */
+export async function vastuScannerReady(creds: SupabaseCreds): Promise<boolean> {
+  const cutoff = encodeURIComponent(new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString());
+  try {
+    const response = await rest(
+      creds,
+      `audit_log?action=eq.vastu.scan.heartbeat&created_at=gt.${cutoff}&select=id&limit=1`,
+    );
+    return response.ok && ((await response.json()) as unknown[]).length === 1;
+  } catch {
+    return false;
+  }
 }

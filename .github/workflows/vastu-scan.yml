@@ -1,0 +1,53 @@
+name: Vastu plan scan and retention
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/vastu-scan.ts'
+      - 'scripts/vastu-retention.ts'
+      - '.github/workflows/vastu-scan.yml'
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vastu-private-plan-maintenance
+  cancel-in-progress: false
+
+jobs:
+  scan-and-retain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - name: Update official ClamAV signatures
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --quiet
+          clamscan --version
+      - name: Scan quarantined plans and verify private storage
+        run: bun scripts/vastu-scan.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Delete expired plans
+        run: bun scripts/vastu-retention.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VASTU_RETENTION_EXECUTE: 'true'
+      - name: Record successful maintenance heartbeat
+        run: bun scripts/vastu-scan.ts --heartbeat
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
