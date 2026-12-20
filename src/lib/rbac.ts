@@ -73,6 +73,10 @@ export const CAPABILITIES = [
   // horoscope row delete (content regeneration makes soft delete unnecessary,
   // but dropping a row is irreversible) — admin+ only, NOT content_editor
   "horoscope.delete",
+  "vastu.read",
+  "vastu.edit",
+  "vastu.review",
+  "vastu.publish",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -93,6 +97,8 @@ const EDITOR_TIER: readonly Capability[] = [
   "horoscope.read",
   "horoscope.write",
   "nav.write",
+  "vastu.read",
+  "vastu.edit",
 ];
 
 /** Role → capabilities. Order matters only for readability. */

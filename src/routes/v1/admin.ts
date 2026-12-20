@@ -25,6 +25,7 @@ import { adminPostsRoute } from "./admin/posts";
 import { adminStatsRoute } from "./admin/stats";
 import { adminTaxonomyRoute } from "./admin/taxonomy";
 import { adminUsersRoute } from "./admin/users";
+import { adminVastuRoute } from "./admin/vastu";
 
 export const adminRoute = new Hono<AppEnvWithAdmin>();
 
@@ -163,6 +164,7 @@ adminRoute.route("/", adminOpsRoute);
 adminRoute.route("/", adminUsersRoute);
 adminRoute.route("/", adminAuditRoute);
 adminRoute.route("/", adminStatsRoute);
+adminRoute.route("/", adminVastuRoute);
 
 adminRoute.get("/admin/me", (c) => {
   const admin = c.get("admin");

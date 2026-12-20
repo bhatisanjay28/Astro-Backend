@@ -25,6 +25,8 @@ import { panchangRoute } from "./routes/v1/panchang";
 import { placesRoute } from "./routes/v1/places";
 import { requestsRoute } from "./routes/v1/requests";
 import { settingsRoute } from "./routes/v1/settings";
+import { vastuRoute } from "./routes/v1/vastu";
+import { vastuUploadRoute } from "./routes/v1/vastu-upload";
 
 const app = new Hono<AppEnv>();
 
@@ -45,7 +47,7 @@ app.use("/api/*", async (c, next) => {
     allowMethods: c.req.path.startsWith("/api/v1/admin/")
       ? ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
       : ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Vastu-Consent"],
     exposeHeaders: ["X-RateLimit-Limit", "X-RateLimit-Window", "Retry-After", "Server-Timing"],
   })(c, next);
 });
@@ -71,6 +73,7 @@ const PUBLIC_GET_GROUPS: ReadonlyArray<readonly [string, string]> = [
   ["/api/v1/learn", "learn"],
   ["/api/v1/content", "content"],
   ["/api/v1/settings", "settings"],
+  ["/api/v1/vastu", "vastu"],
   ["/api/v1/astrologers", "directory"],
   ["/api/v1/pujas", "directory"],
   ["/api/v1/festivals", "directory"],
@@ -93,7 +96,7 @@ app.use("/api/*", async (c, next) => {
   const path = c.req.path.replace(/\/+$/, "");
   const envObj = (c.env ?? {}) as Record<string, unknown>;
   const calculation =
-    /^(?:\/api\/v1\/(?:panchang(?:\/month)?|kundli(?:\/match)?|muhurat\/[^/]+|calculators\/[^/]+))$/.test(
+    /^(?:\/api\/v1\/(?:panchang(?:\/month)?|kundli(?:\/match)?|muhurat\/[^/]+|calculators\/[^/]+|vastu\/(?:direction|evaluate)))$/.test(
       path,
     );
   const limiter = c.env?.CALCULATION_RATE_LIMIT;
@@ -152,6 +155,8 @@ app.route("/api/v1", blogRoute);
 app.route("/api/v1", learnRoute);
 app.route("/api/v1", placesRoute);
 app.route("/api/v1", adminRoute);
+app.route("/api/v1", vastuUploadRoute);
+app.route("/api/v1", vastuRoute);
 
 /**
  * Contract v1 (docs/plan/epics.md): success `{ data, meta? }`;

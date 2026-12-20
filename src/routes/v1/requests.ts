@@ -70,6 +70,28 @@ function personFields(body: PersonBody): {
   };
 }
 
+function parseVastuDetails(value: unknown) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (
+    typeof v.property_type !== "string" ||
+    !["residential", "industrial", "office"].includes(v.property_type) ||
+    (v.lang !== "en" && v.lang !== "hi") ||
+    typeof v.city !== "string" ||
+    v.city.trim().length < 2 ||
+    v.city.length > 100 ||
+    v.privacy_consent !== true ||
+    v.notice_version !== "vastu-enquiry-v1"
+  )
+    return null;
+  return {
+    property_type: v.property_type,
+    city: v.city.trim(),
+    lang: v.lang,
+    privacy_consent: true,
+    notice_version: "vastu-enquiry-v1",
+  };
+}
 export const requestsRoute = new Hono<AppEnv>();
 
 requestsRoute.post("/requests/consultation", async (c) => {
@@ -87,6 +109,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
     preferred_date?: unknown;
     preferred_time?: unknown;
     birth_details_consent?: unknown;
+    vastu_details?: unknown;
   };
   try {
     body = await c.req.json();
@@ -95,7 +118,14 @@ requestsRoute.post("/requests/consultation", async (c) => {
   }
   const phone = parseValidatedPhone(body?.phone)?.number ?? null;
   const problems = personProblems(body ?? {}, phone);
-  const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
+  const vastu =
+    body?.vastu_details === undefined ? undefined : parseVastuDetails(body.vastu_details);
+  if (vastu === null) problems.push("Invalid Vastu property details or missing privacy consent.");
+  const topic = vastu
+    ? "Vastu consultation"
+    : typeof body?.topic === "string"
+      ? body.topic.trim()
+      : "";
   if (topic.length < 2 || topic.length > 200) problems.push("topic is required (2–200 characters)");
   if (!phone || problems.length > 0) {
     return c.json(
@@ -124,7 +154,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
 
   const p = personFields(body);
   let astrologerId: string | null = null;
-  if (typeof body.astrologer_slug === "string" && body.astrologer_slug.trim()) {
+  if (!vastu && typeof body.astrologer_slug === "string" && body.astrologer_slug.trim()) {
     const res = await fetchWithTimeout(
       `${supabaseUrl}/rest/v1/astrologers?slug=eq.${encodeURIComponent(body.astrologer_slug.trim())}&is_active=eq.true&deleted_at=is.null&select=id`,
       { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
@@ -150,7 +180,8 @@ requestsRoute.post("/requests/consultation", async (c) => {
         ? body.preferred_time.trim().slice(0, 60)
         : null,
     birth_details: null,
-    birth_details_consent: body.birth_details_consent === true,
+    birth_details_consent: !vastu && body.birth_details_consent === true,
+    ...(vastu ? { vastu_details: { ...vastu, consent_at: new Date().toISOString() } } : {}),
     message: p.message,
   };
   const res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/consultation_requests`, {
@@ -186,6 +217,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
             kind: "consultation",
             requestId,
             requestLabel: topic,
+            ...(vastu ? { manualAssignment: true } : {}),
           }),
         );
       } catch {
@@ -193,6 +225,7 @@ requestsRoute.post("/requests/consultation", async (c) => {
           kind: "consultation",
           requestId,
           requestLabel: topic,
+          ...(vastu ? { manualAssignment: true } : {}),
         });
       }
     }
@@ -202,7 +235,9 @@ requestsRoute.post("/requests/consultation", async (c) => {
       data: {
         id: requestId,
         status: "received",
-        note: "Your consultation request is saved and routed to the admin inbox. Astrologers respond personally — expect contact within 24–48 hours.",
+        note: vastu
+          ? "Your Vastu enquiry is saved and available for staff review."
+          : "Your consultation request is saved and routed to the admin inbox. Astrologers respond personally — expect contact within 24–48 hours.",
       },
       meta: {
         no_pii:
