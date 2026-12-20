@@ -84,7 +84,19 @@ vastuRoute.post("/vastu/evaluate", async (c) => {
       { error: { code: "validation_error", message: "Invalid property, floor or room input." } },
       400,
     );
-  return c.json({ data: evaluateCheck(input, release) });
+  const guidanceResponse = await rest(
+    creds,
+    `vastu_pages?slug=eq.room-guide&lang=eq.${input.lang}&status=eq.published&select=sections&limit=1`,
+  ).catch(() => null);
+  const guidanceRows = guidanceResponse?.ok
+    ? (await guidanceResponse.json().catch(() => [])) as Array<{ sections?: Array<{ space_type: string; text: string }> }>
+    : [];
+  const guidance = new Map((guidanceRows[0]?.sections ?? []).map((section) => [section.space_type, section.text]));
+  const evaluation = evaluateCheck(input, release);
+  return c.json({ data: {
+    ...evaluation,
+    findings: evaluation.findings.map((finding) => ({ ...finding, guidance: guidance.get(finding.space_type) ?? null })),
+  } });
 });
 
 vastuRoute.get("/vastu/pages/:slug", async (c) => {

@@ -1,4 +1,5 @@
 import { rest, type SupabaseCreds } from "./supabase";
+import { fetchNotifiableAdmins } from "./inbox-notify";
 
 /** Private upload primitives. Signatures only establish nominal format, not malware safety. */
 export const VASTU_MAX_PLAN_BYTES = 5 * 1024 * 1024;
@@ -63,9 +64,8 @@ export async function eligibleVastuExpert(
   }
 }
 
-/** An outstanding invitation authorizes intake only while the enquiry has an
- * eligible assigned expert. Revocation or reassignment closes intake. */
-export async function hasEligiblePlanExpert(
+/** Intake requires an active inbox assignee; private expert review is a separate workflow. */
+export async function hasAssignedPlanStaff(
   creds: SupabaseCreds,
   requestId: string,
 ): Promise<boolean> {
@@ -79,12 +79,12 @@ export async function hasEligiblePlanExpert(
       assignee_id?: unknown;
       vastu_details?: { property_type?: unknown };
     }>;
-    const expertId = record?.assignee_id,
+    const staffId = record?.assignee_id,
       propertyType = record?.vastu_details?.property_type;
     return (
-      typeof expertId === "string" &&
+      typeof staffId === "string" &&
       typeof propertyType === "string" &&
-      (await eligibleVastuExpert(creds, expertId, propertyType))
+      (await fetchNotifiableAdmins(creds)).some((staff) => staff.user_id === staffId)
     );
   } catch {
     return false;

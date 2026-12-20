@@ -7,6 +7,7 @@ import { sha256Hex, writeAudit } from "../../../lib/audit";
 import { rest, type SupabaseCreds, storage, supabaseCreds } from "../../../lib/supabase";
 import {
   eligibleVastuExpert,
+  hasAssignedPlanStaff,
   planInvitationToken,
   VASTU_PLAN_BUCKET,
   vastuScannerReady,
@@ -638,19 +639,8 @@ adminVastuRoute.post(
     const requestId = c.req.param("id");
     if (!id(requestId)) return bad(c, "Invalid request.");
     if (!(await caseAllowed(c, creds, requestId, true))) return missing(c);
-    const assigned = await rows(
-      creds,
-      `consultation_requests?id=eq.${requestId}&select=assignee_id,vastu_details&limit=1`,
-    );
-    const record = assigned?.[0];
-    if (
-      !record ||
-      !id(record.assignee_id) ||
-      !obj(record.vastu_details) ||
-      !slug(record.vastu_details.property_type) ||
-      !(await eligibleVastuExpert(creds, record.assignee_id, record.vastu_details.property_type))
-    )
-      return bad(c, "An assigned eligible expert is required before requesting a private plan.");
+    if (!(await hasAssignedPlanStaff(creds, requestId)))
+      return bad(c, "Assign an active inbox staff member before requesting a private plan.");
     if (!(await vastuScannerReady(creds))) return unavailable(c);
     const token = planInvitationToken(),
       uploadId = crypto.randomUUID();

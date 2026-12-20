@@ -4,7 +4,7 @@ import type { AppEnv } from "../../env";
 import { sha256Hex } from "../../lib/audit";
 import { rest, storage, supabaseCreds } from "../../lib/supabase";
 import {
-  hasEligiblePlanExpert,
+  hasAssignedPlanStaff,
   planHash,
   planMime,
   VASTU_MAX_PLAN_BYTES,
@@ -66,12 +66,12 @@ vastuUploadRoute.post(
         { error: { code: "invalid_invitation", message: "Invalid or expired upload invitation." } },
         403,
       );
-    if (!(await hasEligiblePlanExpert(creds, invite.request_id)))
+    if (!(await hasAssignedPlanStaff(creds, invite.request_id)))
       return c.json(
         {
           error: {
             code: "invalid_invitation",
-            message: "A currently eligible assigned expert is required.",
+            message: "This invitation is no longer active. Request a new invitation.",
           },
         },
         403,
