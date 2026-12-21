@@ -21,7 +21,76 @@ export type AreaRow = {
   remedy_hi: string;
   source_refs: { title: string; url?: string }[];
   sort_order: number;
+  detail_en?: AreaDetail;
+  detail_hi?: AreaDetail;
+  alternatives?: CompassZone[];
+  avoid_directions?: CompassZone[];
 };
+
+export type AreaDetail = {
+  reason: string;
+  observation: string;
+  mistake: string;
+  faq_question: string;
+  faq_answer: string;
+};
+
+const detailFields = ["reason", "observation", "mistake", "faq_question", "faq_answer"] as const;
+const privateText =
+  /https?:\/\/|www\.|\b[\w-]+\.(?:com|org|net|in|edu)\b|<[^>]+>|\b(?:verified|unverified|unsourced|disputed|translator|edition|chapter|verse)\b|needs sourced rule|different traditional views|housing\.com|aparna|archicrew|appliedvastu|layered vastu|panache architect|kush architects|AD India|ASCC|Namieta Modi|Chidambaram|Acharya|अध्याय|श्लोक|अनुवाद|संस्करण|असत्यापित|स्रोत आवश्यक|स्रोत सत्यापित|स्रोतयुक्त नियम|परंपराओं में मतभेद/iu;
+
+export function publicVastuText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && !privateText.test(value);
+}
+
+export function publicAreaText(value: unknown, approved: boolean): value is string {
+  if (!publicVastuText(value)) return false;
+  if (approved) return true;
+  // A reference to measured north is neutral; published area preferences
+  // themselves require approval. This also fails closed after a downgrade.
+  const neutral = value.replace(/\bnorth reference\b|उत्तर संदर्भ/g, "");
+  return !/\b(?:north|south|east|west)(?:[- ]?(?:east|west|north|south))?\b|\b(?:NE|SE|SW|NW)\b|उत्तर[- ]पूर्व|उत्तर[- ]पश्चिम|दक्षिण[- ]पूर्व|दक्षिण[- ]पश्चिम|दक्षिण|पश्चिम|ईशान|नैऋत्य|आग्नेय|वायव्य/iu.test(
+    neutral,
+  );
+}
+
+export function publicAreaDetail(
+  area: AreaRow,
+  lang: CheckInput["lang"],
+  approved: boolean,
+): AreaDetail | undefined {
+  const detail = lang === "hi" ? area.detail_hi : area.detail_en;
+  if (!detail) return undefined;
+  const copy = Object.fromEntries(
+    detailFields.map((key) => [key, publicAreaText(detail[key], approved) ? detail[key] : ""]),
+  ) as AreaDetail;
+  if (!Object.values(copy).some(Boolean)) return undefined;
+  return copy;
+}
+
+/** A published catalog preference must agree with an active independently verified rule. */
+export function areaRecommendation(area: AreaRow, release: Release | null) {
+  if (
+    area.status !== "VERIFIED" ||
+    !area.directions.length ||
+    !release?.rules.some(
+      (rule) =>
+        rule.property_type === area.property_type &&
+        rule.space_type === area.space_type &&
+        rule.predicate.model === "compass8" &&
+        rule.predicate.zones.length === area.directions.length &&
+        area.directions.every((zone) => rule.predicate.zones.includes(zone)),
+    )
+  )
+    return null;
+  // An immutable preferred-zones rule only authorizes its primary preference.
+  // Alternatives and exclusions require their own independently verified rule.
+  return {
+    zones: area.directions,
+    alternatives: [] as CompassZone[],
+    avoid_directions: [] as CompassZone[],
+  };
+}
 
 export function allowedAreas(input: CheckInput, areas: AreaRow[]) {
   const eligible = new Set(
@@ -43,38 +112,52 @@ export function evaluateAreas(input: CheckInput, release: Release, areas: AreaRo
     input.floors.flatMap((floor) => floor.spaces.map((space) => [space.key, space] as const)),
   );
   const summary = { aligns: 0, different: 0, uncertain: 0, unavailable: 0 };
+  const directionSummary: Record<string, number> = {};
   const findings = evaluation.findings.map((finding) => {
     const area = map.get(finding.space_type);
     const direction = spaces.get(finding.space_key)?.direction;
     const eight = direction ? classifyDirection({ ...direction, model: "compass8" }) : null;
     const exact = direction ? classifyDirection(direction) : null;
-    const verified =
-      area?.status === "VERIFIED" && input.scope !== "plot" && area.directions.length > 0;
-    const comparison = !verified
+    const recommendation =
+      area && input.scope !== "plot" ? areaRecommendation(area, release) : null;
+    const comparison = !recommendation
       ? "unavailable"
       : eight?.confidence !== "resolved"
         ? "uncertain"
-        : area.directions.includes(eight.candidates[0]!)
+        : recommendation.zones.includes(eight.candidates[0]!)
           ? "aligns"
           : "different";
     summary[comparison]++;
+    const visualZone = exact?.confidence === "resolved" ? exact.candidates[0] : null;
+    const areaZone = visualZone ?? "unknown";
+    directionSummary[areaZone] = (directionSummary[areaZone] ?? 0) + 1;
     const remedy = area ? (input.lang === "hi" ? area.remedy_hi : area.remedy_en) : null;
     const guidance = area ? (input.lang === "hi" ? area.guidance_hi : area.guidance_en) : null;
     return {
-      ...finding,
+      floor_key: finding.floor_key,
+      space_key: finding.space_key,
+      space_type: finding.space_type,
+      measurement: finding.measurement,
+      property_type: input.property_type,
       comparison,
-      guidance,
-      remedy,
-      evidence_status: area?.status ?? "UNSOURCED",
-      school: area?.school ?? null,
-      references: area?.source_refs ?? [],
-      recommendation: verified
-        ? { zones: area.directions, basis: area.school, remedy, comparison }
-        : null,
-      visual_zone: exact?.confidence === "resolved" ? exact.candidates[0] : null,
+      guidance: publicAreaText(guidance, !!recommendation) ? guidance : null,
+      remedy: publicAreaText(remedy, !!recommendation) ? remedy : null,
+      detail: area ? publicAreaDetail(area, input.lang, !!recommendation) : undefined,
+      recommendation: recommendation ? { ...recommendation, comparison } : null,
+      visual_zone: visualZone,
     };
   });
-  return { ...evaluation, findings, summary };
+  return {
+    schema_version: evaluation.schema_version,
+    release_version: evaluation.release_version,
+    engine_version: evaluation.engine_version,
+    property_type: input.property_type,
+    assessed_count: summary.aligns + summary.different,
+    unassessed_count: findings.length - summary.aligns - summary.different,
+    findings,
+    summary,
+    direction_summary: directionSummary,
+  };
 }
 
 type Rect = { x: number; y: number; width: number; height: number };
