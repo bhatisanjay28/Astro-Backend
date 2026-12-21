@@ -3,7 +3,7 @@ import { fetchWithTimeout, rest } from "./supabase";
 
 const WORKFLOW =
   "https://api.github.com/repos/bhatisanjay28/Astro-Backend/actions/workflows/vastu-scan.yml";
-const REFRESH_AGE_MS = 45 * 60_000;
+const REFRESH_AGE_MS = 30 * 60_000;
 const ACTIVE_RUN_AGE_MS = 30 * 60_000;
 
 type ScannerEnv = Pick<

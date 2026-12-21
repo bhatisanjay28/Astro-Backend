@@ -30,7 +30,7 @@ describe("production scanner watchdog", () => {
     const fetcher = responses(Response.json([{ id: "heartbeat" }]));
     await runVastuScannerWatchdog(env, now);
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(String(fetcher.mock.calls[0]?.[0])).toContain("2026-12-21T11%3A15%3A00.000Z");
+    expect(String(fetcher.mock.calls[0]?.[0])).toContain("2026-12-21T11%3A30%3A00.000Z");
   });
 
   it("dispatches stale maintenance independently of the GitHub schedule", async () => {
