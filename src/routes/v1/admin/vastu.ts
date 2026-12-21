@@ -1,6 +1,7 @@
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { parseRelease } from "../../../engine/vastu";
+import { publicAreaText as publicAreaCopyText } from "../../../engine/vastu-area";
 import type { AppEnv, AppEnvWithAdmin } from "../../../env";
 import { requireCapability } from "../../../lib/admin-auth";
 import { sha256Hex, writeAudit } from "../../../lib/audit";
@@ -536,6 +537,64 @@ adminVastuRoute.get("/admin/vastu/areas", requireCapability("vastu.read"), async
   );
   return result ? c.json({ data: result }) : unavailable(c);
 });
+
+const areaTextFields = [
+  "label_en",
+  "label_hi",
+  "guidance_en",
+  "guidance_hi",
+  "remedy_en",
+  "remedy_hi",
+] as const;
+const areaDetailFields = [
+  "reason",
+  "observation",
+  "mistake",
+  "faq_question",
+  "faq_answer",
+] as const;
+const areaDirections = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+const publicAreaText = (v: unknown): v is string =>
+  string(v) &&
+  !/(?:https?:\/\/|www\.|\b[\w-]+\.(?:com|org|net|in|edu)\b|<[^>]+>|\b(?:verified|unverified|unsourced|disputed)\b|needs sourced rule|different traditional views|\b(?:chapter|verse|translator|translated by|edition|Chidambaram|Acharya|Gangadharan|Namieta Modi)\b|अध्याय|श्लोक|अनुवादक|संस्करण|चिदंबरम|आचार्य|housing\.com|aparna|archicrew|appliedvastu|layered vastu|panache architect|kush architects|AD India|ASCC|असत्यापित|अनुमोदित नियम|स्रोत आवश्यक|स्रोत सत्यापित|स्रोतयुक्त नियम|परंपराओं में मतभेद)/iu.test(
+    v,
+  );
+const validAreaDetail = (v: unknown): v is Row =>
+  obj(v) &&
+  areaDetailFields.every((key) => publicAreaText(v[key])) &&
+  Object.keys(v).every((key) => (areaDetailFields as readonly string[]).includes(key));
+const validAreaDirections = (v: unknown): v is string[] =>
+  Array.isArray(v) &&
+  v.every((zone) => areaDirections.includes(zone)) &&
+  new Set(v).size === v.length;
+const sameDirections = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((zone) => b.includes(zone));
+
+async function approvedAreaDirections(
+  creds: SupabaseCreds,
+  property: string,
+  space: string,
+  directions: string[],
+) {
+  const active = await rows(
+    creds,
+    "vastu_active_release?singleton=eq.true&select=release_id&limit=1",
+  );
+  const releaseId = active?.[0]?.release_id;
+  if (!id(releaseId)) return false;
+  const snapshots = await rows(creds, `vastu_releases?id=eq.${releaseId}&select=snapshot&limit=1`);
+  const release = parseRelease(snapshots?.[0]?.snapshot);
+  return Boolean(
+    release?.rules.some(
+      (rule) =>
+        rule.property_type === property &&
+        rule.space_type === space &&
+        rule.predicate.model === "compass8" &&
+        sameDirections(directions, rule.predicate.zones),
+    ),
+  );
+}
+
 adminVastuRoute.patch(
   "/admin/vastu/areas/:property/:space",
   requireCapability("vastu.publish"),
@@ -546,24 +605,98 @@ adminVastuRoute.patch(
       space = c.req.param("space"),
       input = await body(c);
     if (!slug(property) || !slug(space) || !input) return bad(c, "Invalid area.");
-    const fields = [
-      "label_en",
-      "label_hi",
-      "guidance_en",
-      "guidance_hi",
-      "remedy_en",
-      "remedy_hi",
-    ] as const;
-    if (!fields.every((key) => string(input[key], 4000)))
-      return bad(c, "Complete bilingual area text is required.");
+    if (!areaTextFields.every((key) => publicAreaText(input[key])))
+      return bad(
+        c,
+        "Complete public bilingual area text is required, without citations or status labels.",
+      );
+    const data: Row = Object.fromEntries(areaTextFields.map((key) => [key, input[key]]));
+    const structuredFields = [
+      "detail_en",
+      "detail_hi",
+      "status",
+      "school",
+      "directions",
+      "alternatives",
+      "avoid_directions",
+      "source_refs",
+    ];
+    if (structuredFields.some((key) => key in input)) {
+      const {
+        detail_en,
+        detail_hi,
+        status,
+        school,
+        directions,
+        alternatives,
+        avoid_directions,
+        source_refs,
+      } = input;
+      if (
+        !validAreaDetail(detail_en) ||
+        !validAreaDetail(detail_hi) ||
+        !["VERIFIED", "DISPUTED", "UNSOURCED"].includes(String(status)) ||
+        !string(school, 400) ||
+        !validAreaDirections(directions) ||
+        !validAreaDirections(alternatives) ||
+        !validAreaDirections(avoid_directions) ||
+        !Array.isArray(source_refs) ||
+        source_refs.length > 30 ||
+        !source_refs.every(
+          (source) =>
+            obj(source) &&
+            string(source.title, 500) &&
+            (source.url === undefined || string(source.url, 2000)),
+        )
+      )
+        return bad(
+          c,
+          "Complete bilingual details, evidence fields and valid direction arrays are required.",
+        );
+      // The existing approved predicate expresses a preference only. Separate reviewed
+      // evidence is required before alternatives or exclusions can be published.
+      if (alternatives.length || avoid_directions.length)
+        return bad(c, "Alternatives and exclusions require their own approved rule.");
+      if (status === "VERIFIED") {
+        if (
+          !directions.length ||
+          source_refs.length < 2 ||
+          !(await approvedAreaDirections(creds, property, space, directions))
+        )
+          return bad(c, "Verified directions must match an independently approved area rule.");
+      } else if (directions.length) {
+        return bad(c, "Only verified directions may be published.");
+      } else if (
+        ![
+          ...areaTextFields.map((field) => input[field]),
+          ...Object.values(detail_en),
+          ...Object.values(detail_hi),
+        ].every((value) => publicAreaCopyText(value, false))
+      ) {
+        return bad(
+          c,
+          "Remove directional preferences from public text before changing evidence status.",
+        );
+      }
+      Object.assign(data, {
+        detail_en,
+        detail_hi,
+        status,
+        school,
+        directions,
+        alternatives,
+        avoid_directions,
+        source_refs,
+      });
+    }
     const result = await rows(
       creds,
       `vastu_area_catalog?property_type=eq.${property}&space_type=eq.${space}`,
-      write("PATCH", Object.fromEntries(fields.map((key) => [key, input[key]]))),
+      write("PATCH", data),
     );
     if (!result?.[0]) return missing(c);
     await audit(c, creds, "vastu.area.edit", "vastu_area_catalog", property + "/" + space, {
-      fields,
+      fields: Object.keys(data),
     });
     return c.json({ data: result[0] });
   },
