@@ -36,6 +36,7 @@
   "triggers": {
     // 06:20 IST: horoscope and Panchang freshness monitor.
     // Bulk generation and Panchang warming run in GitHub Actions.
-    "crons": ["50 0 * * *"]
+    // Check scan health every 15 minutes; dispatch the scanner before intake closes.
+    "crons": ["50 0 * * *", "*/15 * * * *"]
   }
 }

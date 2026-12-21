@@ -1,6 +1,7 @@
 import app from "./app";
 import { cronJobFor, runHoroscopeWatchdogJob } from "./cron";
 import type { Bindings } from "./env";
+import { runVastuScannerWatchdog } from "./lib/vastu-scanner-watchdog";
 
 /** Worker entry point. Horoscope generation and Panchang warming run in GitHub Actions. */
 export default {
@@ -13,7 +14,9 @@ export default {
     const job = cronJobFor(event.cron);
     if (!job) return;
     ctx.waitUntil(
-      runHoroscopeWatchdogJob(env).catch((err) => console.error(`[cron] ${job} failed:`, err)),
+      (job === "vastu-scanner" ? runVastuScannerWatchdog(env) : runHoroscopeWatchdogJob(env)).catch(
+        (err) => console.error(`[cron] ${job} failed:`, err),
+      ),
     );
   },
 };
