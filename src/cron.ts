@@ -20,12 +20,14 @@ type CronEnv = Pick<
 >;
 
 export const CRON_WATCHDOG = "50 0 * * *"; // 06:20 IST — watchdog
-export type CronJob = "watchdog";
+export const CRON_VASTU_SCANNER = "*/15 * * * *";
+export type CronJob = "watchdog" | "vastu-scanner";
 
 const PANCHANG_WARM_RETENTION_DAYS = 30;
 
 export function cronJobFor(cron: string): CronJob | undefined {
   if (cron === CRON_WATCHDOG) return "watchdog";
+  if (cron === CRON_VASTU_SCANNER) return "vastu-scanner";
 }
 
 type PanchangWarmResult = Omit<PanchangWarmRun, "ran_at"> & { error: string | null };

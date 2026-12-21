@@ -20,6 +20,8 @@ export type Bindings = {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   /** Off until private storage, retention and trusted malware scanning are operationally verified. */
   VASTU_UPLOADS_ENABLED?: string;
+  /** Repository-scoped Actions write credential for dispatching the private plan scanner. */
+  VASTU_SCANNER_GITHUB_TOKEN?: string;
   /** Google Places (New) API key — birthplace pickers; proxied server-side so
    * the browser never sees it. Without it, /places/* falls back to the
    * cities table (same response shape). */

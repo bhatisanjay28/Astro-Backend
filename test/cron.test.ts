@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { CRON_WATCHDOG, cronJobFor, runHoroscopeWatchdogJob } from "../src/cron";
+import {
+  CRON_VASTU_SCANNER,
+  CRON_WATCHDOG,
+  cronJobFor,
+  runHoroscopeWatchdogJob,
+} from "../src/cron";
 import type { GenerateResult } from "../src/horoscope/generate";
 import { istDateKey } from "../src/horoscope/ist";
 import {
@@ -29,8 +34,9 @@ const wranglerJson = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, "")) as {
 const declaredCrons = wranglerJson.triggers.crons;
 
 describe("cron schedule map (wrangler.jsonc ⇄ cronJobFor)", () => {
-  it("declares only the Worker watchdog schedule", () => {
-    expect(declaredCrons).toEqual([CRON_WATCHDOG]);
+  it("declares both independent Worker watchdog schedules", () => {
+    expect(declaredCrons).toEqual([CRON_WATCHDOG, CRON_VASTU_SCANNER]);
+    expect(cronJobFor(CRON_VASTU_SCANNER)).toBe("vastu-scanner");
   });
 
   it("maps the watchdog and retires the Worker warm trigger", async () => {
