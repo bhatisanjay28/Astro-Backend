@@ -5,6 +5,7 @@ import { civilDateInZone } from "./engine/civil-date";
 import type { Bindings } from "./env";
 import { type GenerateResult, generateHoroscopes } from "./horoscope/generate";
 import { runHoroscopeWatchdog, type WatchdogEnv } from "./horoscope/watchdog";
+import { ensureCurrentAndNext } from "./transit/ensure";
 import { pingFrontendDeployHook } from "./lib/deploy-hook";
 import { prunePanchangCache, storePanchang } from "./lib/panchang-cache";
 import { type PanchangWarmRun, readPanchangWarmHealth } from "./lib/panchang-warm-health";
@@ -188,6 +189,15 @@ export async function runHoroscopeGeneration(env: CronEnv): Promise<void> {
   );
 }
 
+/** Runs separately from publishing so it can report an interrupted job. */
+export async function runTransitEnsureJob(env: CronEnv): Promise<void> {
+  try {
+    const result = await ensureCurrentAndNext(env);
+    console.log(`[cron] transit ensure: years=${result.years.join(",")} blocked=${result.blocked.join(",") || "none"}`);
+  } catch (err) {
+    console.error("[cron] transit ensure failed:", err);
+  }
+}
 /** Runs separately from publishing so it can report an interrupted job. */
 export async function runHoroscopeWatchdogJob(env: WatchdogEnv): Promise<void> {
   const outcome = await runHoroscopeWatchdog(env);
