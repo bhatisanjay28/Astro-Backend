@@ -25,6 +25,7 @@ import { panchangRoute } from "./routes/v1/panchang";
 import { placesRoute } from "./routes/v1/places";
 import { requestsRoute } from "./routes/v1/requests";
 import { settingsRoute } from "./routes/v1/settings";
+import { transitRoute } from "./routes/v1/transit";
 import { vastuRoute } from "./routes/v1/vastu";
 import { vastuUploadRoute } from "./routes/v1/vastu-upload";
 
@@ -73,7 +74,7 @@ const PUBLIC_GET_GROUPS: ReadonlyArray<readonly [string, string]> = [
   ["/api/v1/learn", "learn"],
   ["/api/v1/content", "content"],
   ["/api/v1/settings", "settings"],
-  ["/api/v1/vastu", "vastu"],
+  ["/api/v1/transit", "transit"],
   ["/api/v1/astrologers", "directory"],
   ["/api/v1/pujas", "directory"],
   ["/api/v1/festivals", "directory"],
@@ -147,6 +148,7 @@ app.route("/api/v1", newsletterRoute);
 app.route("/api/v1", citiesRoute);
 app.route("/api/v1", compatibilityRoute);
 app.route("/api/v1", contentRoute);
+app.route("/api/v1", transitRoute);
 app.route("/api/v1", settingsRoute);
 app.route("/api/v1", directoryRoute);
 app.route("/api/v1", requestsRoute);

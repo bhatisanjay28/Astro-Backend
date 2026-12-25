@@ -77,6 +77,13 @@ export const CAPABILITIES = [
   "vastu.edit",
   "vastu.review",
   "vastu.publish",
+  // transit (Gochar)
+  "transit.read",
+  "transit.review",
+  "transit.generate",
+  "transit.override",
+  "transit.publish",
+  "transit.manage",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -99,6 +106,8 @@ const EDITOR_TIER: readonly Capability[] = [
   "nav.write",
   "vastu.read",
   "vastu.edit",
+  "transit.read",
+  "transit.review",
 ];
 
 /** Role → capabilities. Order matters only for readability. */
@@ -129,7 +138,7 @@ export const ROLE_CAPABILITIES: Record<AdminRole, readonly Capability[]> = {
     "newsletter.write",
     "newsletter.export",
   ],
-  viewer: ["stats.read", "inbox.read", "horoscope.read"],
+  viewer: ["stats.read", "inbox.read", "horoscope.read", "transit.read"],
 };
 
 /** True when the role holds the capability. Unknown roles never do (fail-safe). */
