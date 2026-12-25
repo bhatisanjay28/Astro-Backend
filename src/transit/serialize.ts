@@ -1,4 +1,8 @@
-export function buildIcs(year: number, events: { id: string; kind: string; planet: string; startUtc: string; endUtc?: string | null }[], lang: "en" | "hi" = "en"): string {
+export function buildIcs(
+  year: number,
+  events: { id: string; kind: string; planet: string; startUtc: string; endUtc?: string | null }[],
+  lang: "en" | "hi" = "en",
+): string {
   const lines: string[] = [];
   lines.push("BEGIN:VCALENDAR");
   lines.push("VERSION:2.0");
@@ -12,7 +16,10 @@ export function buildIcs(year: number, events: { id: string; kind: string; plane
   lines.push("TZOFFSETTO:+0530");
   lines.push("END:STANDARD");
   lines.push("END:VTIMEZONE");
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
   for (const e of events) {
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${e.id}@vyotish`);

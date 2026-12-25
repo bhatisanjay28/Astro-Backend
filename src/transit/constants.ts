@@ -1,4 +1,14 @@
-export const TRANSIT_PLANETS = ["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu"] as const;
+export const TRANSIT_PLANETS = [
+  "sun",
+  "moon",
+  "mars",
+  "mercury",
+  "jupiter",
+  "venus",
+  "saturn",
+  "rahu",
+  "ketu",
+] as const;
 export type TransitPlanet = (typeof TRANSIT_PLANETS)[number];
 
 export const TRANSIT_PLANET_HI: Record<TransitPlanet, string> = {
@@ -13,7 +23,16 @@ export const TRANSIT_PLANET_HI: Record<TransitPlanet, string> = {
   ketu: "केतु",
 };
 
-export const PUBLIC_SIGN_INGRESS_PLANETS = ["sun", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu"] as const;
+export const PUBLIC_SIGN_INGRESS_PLANETS = [
+  "sun",
+  "mars",
+  "mercury",
+  "jupiter",
+  "venus",
+  "saturn",
+  "rahu",
+  "ketu",
+] as const;
 export const NAKSHATRA_INGRESS_PLANETS = ["jupiter", "saturn", "rahu", "ketu"] as const;
 export const STATION_PLANETS = ["mercury", "venus", "mars", "jupiter", "saturn"] as const;
 export const PUBLIC_COMBUSTION_PLANETS = ["mars", "mercury", "jupiter", "venus", "saturn"] as const;

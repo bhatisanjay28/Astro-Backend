@@ -165,8 +165,26 @@ adminRoute.route("/", adminOpsRoute);
 adminRoute.route("/", adminUsersRoute);
 adminRoute.route("/", adminAuditRoute);
 adminRoute.route("/", adminStatsRoute);
-adminRoute.use("/admin/transit", requireCapabilityFor({ GET: "transit.read", POST: "transit.generate", PATCH: "transit.review", PUT: "transit.review", DELETE: "transit.manage" }));
-adminRoute.use("/admin/transit/*", requireCapabilityFor({ GET: "transit.read", POST: "transit.generate", PATCH: "transit.review", PUT: "transit.review", DELETE: "transit.manage" }));
+adminRoute.use(
+  "/admin/transit",
+  requireCapabilityFor({
+    GET: "transit.read",
+    POST: "transit.generate",
+    PATCH: "transit.review",
+    PUT: "transit.review",
+    DELETE: "transit.manage",
+  }),
+);
+adminRoute.use(
+  "/admin/transit/*",
+  requireCapabilityFor({
+    GET: "transit.read",
+    POST: "transit.generate",
+    PATCH: "transit.review",
+    PUT: "transit.review",
+    DELETE: "transit.manage",
+  }),
+);
 adminRoute.route("/", adminTransitRoute);
 adminRoute.route("/", adminVastuRoute);
 

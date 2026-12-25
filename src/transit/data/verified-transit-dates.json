@@ -7145,9 +7145,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7203,9 +7201,7 @@
           "separation_deg": 12.00003
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7261,9 +7257,7 @@
           "separation_deg": 15.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7319,9 +7313,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7377,9 +7369,7 @@
           "separation_deg": 12.00002
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7435,9 +7425,7 @@
           "separation_deg": 10
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7493,9 +7481,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7551,9 +7537,7 @@
           "separation_deg": 11.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7609,9 +7593,7 @@
           "separation_deg": 12.00002
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7667,9 +7649,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7728,9 +7708,7 @@
           "separation_deg": 12.00015
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7785,9 +7763,7 @@
           "separation_deg": 12.00013
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7842,9 +7818,7 @@
           "separation_deg": 12.00018
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7899,9 +7873,7 @@
           "separation_deg": 12.00018
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -7956,9 +7928,7 @@
           "separation_deg": 12.00019
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8013,9 +7983,7 @@
           "separation_deg": 12.00018
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8070,9 +8038,7 @@
           "separation_deg": 12.00017
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8127,9 +8093,7 @@
           "separation_deg": 12.00022
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8184,9 +8148,7 @@
           "separation_deg": 12.00021
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8241,9 +8203,7 @@
           "separation_deg": 12.00019
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8298,9 +8258,7 @@
           "separation_deg": 12.00019
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8355,9 +8313,7 @@
           "separation_deg": 12.00014
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -8412,9 +8368,7 @@
           "separation_deg": 12.00017
         },
         "public_scope": false,
-        "overlap_years": [
-          2027
-        ],
+        "overlap_years": [2027],
         "checks": [
           {
             "source_id": "SR-02",
@@ -15815,9 +15769,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -15873,9 +15825,7 @@
           "separation_deg": 17
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -15931,9 +15881,7 @@
           "separation_deg": 12.00002
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -15989,9 +15937,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16047,9 +15993,7 @@
           "separation_deg": 15.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16105,9 +16049,7 @@
           "separation_deg": 12.00002
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16163,9 +16105,7 @@
           "separation_deg": 8.00002
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16221,9 +16161,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16279,9 +16217,7 @@
           "separation_deg": 11.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16337,9 +16273,7 @@
           "separation_deg": 12.00002
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16395,9 +16329,7 @@
           "separation_deg": 14.00001
         },
         "public_scope": true,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16456,9 +16388,7 @@
           "separation_deg": 12.00013
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16513,9 +16443,7 @@
           "separation_deg": 12.00014
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16570,9 +16498,7 @@
           "separation_deg": 12.00014
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16627,9 +16553,7 @@
           "separation_deg": 12.0002
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16684,9 +16608,7 @@
           "separation_deg": 12.0002
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16741,9 +16663,7 @@
           "separation_deg": 12.00019
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16798,9 +16718,7 @@
           "separation_deg": 12.00018
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16855,9 +16773,7 @@
           "separation_deg": 12.00017
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16912,9 +16828,7 @@
           "separation_deg": 12.0002
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -16969,9 +16883,7 @@
           "separation_deg": 12.00021
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -17026,9 +16938,7 @@
           "separation_deg": 12.00021
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -17083,9 +16993,7 @@
           "separation_deg": 12.00018
         },
         "public_scope": false,
-        "overlap_years": [
-          2028
-        ],
+        "overlap_years": [2028],
         "checks": [
           {
             "source_id": "SR-02",
@@ -17354,12 +17262,7 @@
             "Port Blair",
             "Kanyakumari"
           ],
-          "cities_visible": [
-            "Chennai",
-            "Bengaluru",
-            "Port Blair",
-            "Kanyakumari"
-          ],
+          "cities_visible": ["Chennai", "Bengaluru", "Port Blair", "Kanyakumari"],
           "delhi": {
             "visible": false
           },

@@ -1,9 +1,7 @@
-import { planetaryPositions } from "../engine/kundli";
-import { sunSiderealLon, moonSiderealLon } from "../engine/bodies";
-import { rahuSiderealLon, ketuSiderealLon } from "../engine/nodes";
-import { COMBUSTION_ORBS } from "../engine/kundli";
-import { SIGNS } from "../engine/kundli";
+import { moonSiderealLon, sunSiderealLon } from "../engine/bodies";
+import { COMBUSTION_ORBS, planetaryPositions, SIGNS } from "../engine/kundli";
 import { NAKSHATRAS } from "../engine/names";
+import { ketuSiderealLon, rahuSiderealLon } from "../engine/nodes";
 
 export function siderealLongitude(planet: string, date: Date): number {
   if (planet === "sun") return sunSiderealLon(date);
@@ -67,7 +65,11 @@ export function isRetrograde(planet: string, date: Date): boolean {
   return !!p?.retrograde;
 }
 
-export function stationChanges(planet: string, startUtc: Date, endUtc: Date): { date: Date; type: "retrograde" | "direct" }[] {
+export function stationChanges(
+  planet: string,
+  startUtc: Date,
+  endUtc: Date,
+): { date: Date; type: "retrograde" | "direct" }[] {
   const out: { date: Date; type: "retrograde" | "direct" }[] = [];
   const stepMs = 24 * 60 * 60 * 1000;
   let cursor = startUtc.getTime();
@@ -148,7 +150,11 @@ function bisectCombustion(planet: string, lo: number, hi: number, oldCombust: bo
   return new Date(h);
 }
 
-export function combustionWindows(planet: string, startUtc: Date, endUtc: Date): { start: Date; end: Date }[] {
+export function combustionWindows(
+  planet: string,
+  startUtc: Date,
+  endUtc: Date,
+): { start: Date; end: Date }[] {
   const out: { start: Date; end: Date }[] = [];
   const stepMs = 24 * 60 * 60 * 1000;
   let cursor = startUtc.getTime() - stepMs;
@@ -161,10 +167,12 @@ export function combustionWindows(planet: string, startUtc: Date, endUtc: Date):
       const boundary = bisectCombustion(planet, cursor, next, prevCombust);
       if (prevCombust && !nextCombust) {
         const end = boundary < endUtc ? boundary : endUtc;
-        if (windowStart !== null) out.push({ start: new Date(Math.max(windowStart, startUtc.getTime())), end });
+        if (windowStart !== null)
+          out.push({ start: new Date(Math.max(windowStart, startUtc.getTime())), end });
         windowStart = null;
       } else if (!prevCombust && nextCombust) {
-        windowStart = boundary.getTime() > startUtc.getTime() ? boundary.getTime() : startUtc.getTime();
+        windowStart =
+          boundary.getTime() > startUtc.getTime() ? boundary.getTime() : startUtc.getTime();
       }
       prevCombust = nextCombust;
     }
@@ -174,8 +182,10 @@ export function combustionWindows(planet: string, startUtc: Date, endUtc: Date):
     out.push({ start: new Date(Math.max(windowStart, startUtc.getTime())), end: endUtc });
   }
   // clip
-  return out.map((w) => ({
-    start: w.start < startUtc ? startUtc : w.start,
-    end: w.end > endUtc ? endUtc : w.end,
-  })).filter((w) => w.end > w.start);
+  return out
+    .map((w) => ({
+      start: w.start < startUtc ? startUtc : w.start,
+      end: w.end > endUtc ? endUtc : w.end,
+    }))
+    .filter((w) => w.end > w.start);
 }

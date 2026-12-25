@@ -32,7 +32,12 @@ export function composeYearPayload(input: ComposeInput): Record<string, unknown>
   };
 }
 
-export function composePlanetPayload(year: number, lang: "en" | "hi", planet: string, events: any[]): Record<string, unknown> {
+export function composePlanetPayload(
+  year: number,
+  lang: "en" | "hi",
+  planet: string,
+  events: any[],
+): Record<string, unknown> {
   return {
     year,
     lang,
@@ -41,11 +46,20 @@ export function composePlanetPayload(year: number, lang: "en" | "hi", planet: st
   };
 }
 
-export function composeMoonSignPayload(year: number, lang: "en" | "hi", sign: string, events: any[]): Record<string, unknown> {
+export function composeMoonSignPayload(
+  year: number,
+  lang: "en" | "hi",
+  sign: string,
+  events: any[],
+): Record<string, unknown> {
   return { year, lang, sign, events };
 }
 
-export function composeEclipsesPayload(year: number, lang: "en" | "hi", events: any[]): Record<string, unknown> {
+export function composeEclipsesPayload(
+  year: number,
+  lang: "en" | "hi",
+  events: any[],
+): Record<string, unknown> {
   return { year, lang, events: events.filter((e) => e.kind === "eclipse") };
 }
 

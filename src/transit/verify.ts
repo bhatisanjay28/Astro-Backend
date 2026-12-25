@@ -53,7 +53,10 @@ export function verifyAgainstLedger(
   }
   const ledgerIds = new Set<string>();
   for (const row of ledger) {
-    if (!row.event_id) { reasons.push("ledger_missing_event_id"); continue; }
+    if (!row.event_id) {
+      reasons.push("ledger_missing_event_id");
+      continue;
+    }
     if (ledgerIds.has(row.event_id)) reasons.push("duplicate_ledger_event_id");
     ledgerIds.add(row.event_id);
   }
@@ -64,21 +67,36 @@ export function verifyAgainstLedger(
   // every generated event must have a ledger row
   for (const e of generated) {
     const row = ledgerById.get(e.id);
-    if (!row) { reasons.push(`ledger_missing_event:${e.id}`); continue; }
+    if (!row) {
+      reasons.push(`ledger_missing_event:${e.id}`);
+      continue;
+    }
     if (row.year !== undefined && row.year !== year) reasons.push(`ledger_wrong_year:${e.id}`);
     if (row.kind !== undefined && row.kind !== e.kind) reasons.push(`ledger_kind_mismatch:${e.id}`);
-    if (row.planet !== undefined && row.planet !== e.planet) reasons.push(`ledger_planet_mismatch:${e.id}`);
-    const expectedStart = toMs(row.expected_start_utc ?? row.expected_instant ?? row.expected_start);
-    if (expectedStart === null) { reasons.push(`ledger_missing_expected_instant:${e.id}`); continue; }
+    if (row.planet !== undefined && row.planet !== e.planet)
+      reasons.push(`ledger_planet_mismatch:${e.id}`);
+    const expectedStart = toMs(
+      row.expected_start_utc ?? row.expected_instant ?? row.expected_start,
+    );
+    if (expectedStart === null) {
+      reasons.push(`ledger_missing_expected_instant:${e.id}`);
+      continue;
+    }
     const tolerance = typeof row.tolerance_seconds === "number" ? row.tolerance_seconds : 0;
     if (Math.abs(e.startUtc.getTime() - expectedStart) > tolerance * 1000) {
       reasons.push(`ledger_start_drift:${e.id}`);
     }
     const expectedEnd = toMs(row.expected_end_utc ?? row.expected_end);
     if (expectedEnd !== null || e.endUtc !== null) {
-      if (expectedEnd === null && e.endUtc !== null) reasons.push(`ledger_missing_expected_end:${e.id}`);
-      else if (expectedEnd !== null && e.endUtc === null) reasons.push(`ledger_unexpected_end:${e.id}`);
-      else if (expectedEnd !== null && e.endUtc !== null && Math.abs(e.endUtc.getTime() - expectedEnd) > tolerance * 1000) {
+      if (expectedEnd === null && e.endUtc !== null)
+        reasons.push(`ledger_missing_expected_end:${e.id}`);
+      else if (expectedEnd !== null && e.endUtc === null)
+        reasons.push(`ledger_unexpected_end:${e.id}`);
+      else if (
+        expectedEnd !== null &&
+        e.endUtc !== null &&
+        Math.abs(e.endUtc.getTime() - expectedEnd) > tolerance * 1000
+      ) {
         reasons.push(`ledger_end_drift:${e.id}`);
       }
     }
@@ -94,7 +112,11 @@ export function verifyAgainstLedger(
   return { ok: reasons.length === 0, reasons };
 }
 
-export function verifyLedgerPresent(ledger: LedgerRow[] | null | undefined): { ok: boolean; reasons: string[] } {
-  if (!ledger || ledger.length === 0) return { ok: false, reasons: ["verification_ledger_missing"] };
+export function verifyLedgerPresent(ledger: LedgerRow[] | null | undefined): {
+  ok: boolean;
+  reasons: string[];
+} {
+  if (!ledger || ledger.length === 0)
+    return { ok: false, reasons: ["verification_ledger_missing"] };
   return { ok: true, reasons: [] };
 }

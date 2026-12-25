@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { currentEditionYear, toIstDate, isLeapYear } from "../src/transit/time";
+import { currentEditionYear, isLeapYear, toIstDate } from "../src/transit/time";
 
 describe("transit time", () => {
   it("currentEditionYear December rolls", () => {

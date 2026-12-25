@@ -178,7 +178,12 @@ describe("permission matrix (02 §C, pinned)", () => {
   });
 
   it("viewer: dashboard + masked inbox reads only", () => {
-    expect(capabilitiesOf("viewer").sort()).toEqual(["horoscope.read", "inbox.read", "stats.read", "transit.read"]);
+    expect(capabilitiesOf("viewer").sort()).toEqual([
+      "horoscope.read",
+      "inbox.read",
+      "stats.read",
+      "transit.read",
+    ]);
     expect(roleCan("viewer", "audit.read")).toBe(false);
     expect(roleCan("viewer", "inbox.read_pii")).toBe(false);
     expect(roleCan("viewer", "posts.read")).toBe(false);
