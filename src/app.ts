@@ -74,6 +74,7 @@ const PUBLIC_GET_GROUPS: ReadonlyArray<readonly [string, string]> = [
   ["/api/v1/learn", "learn"],
   ["/api/v1/content", "content"],
   ["/api/v1/settings", "settings"],
+  ["/api/v1/vastu", "vastu"],
   ["/api/v1/transit", "transit"],
   ["/api/v1/astrologers", "directory"],
   ["/api/v1/pujas", "directory"],
