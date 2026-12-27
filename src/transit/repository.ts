@@ -66,8 +66,12 @@ export class TransitStore {
     this.creds = creds;
   }
 
-  async select<T>(resource: string): Promise<T[]> {
-    const result = await rest(this.creds, resource);
+  async select<T>(resource: string, timeoutMs?: number): Promise<T[]> {
+    const result = await rest(
+      this.creds,
+      resource,
+      timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {},
+    );
     if (!result.ok) throw new TransitDataError("transit_read_failed_" + result.status);
     const rows: unknown = await result.json();
     if (!Array.isArray(rows)) throw new TransitDataError("transit_response_invalid");
@@ -85,15 +89,19 @@ export class TransitStore {
   }
 
   async insert(table: string, rows: Row[], ignoreDuplicates = false): Promise<void> {
-    for (let offset = 0; offset < rows.length; offset += 100) {
+    // Edition snapshots are several MB per locale. Each is immutable and
+    // publication still uses one pointer after both have been verified.
+    const batchSize = table === "transit_edition_snapshots" ? 1 : 100;
+    for (let offset = 0; offset < rows.length; offset += batchSize) {
       const res = await rest(this.creds, table, {
         method: "POST",
+        ...(table === "transit_edition_snapshots" ? { signal: AbortSignal.timeout(90_000) } : {}),
         headers: {
           Prefer: ignoreDuplicates
             ? "resolution=ignore-duplicates,return=minimal"
             : "return=minimal",
         },
-        body: JSON.stringify(rows.slice(offset, offset + 100)),
+        body: JSON.stringify(rows.slice(offset, offset + batchSize)),
       });
       if (!res.ok)
         throw new TransitDataError(
@@ -125,9 +133,21 @@ export class TransitStore {
   }
 
   async snapshots(year: number, revision: string): Promise<SnapshotRow[]> {
-    return this.select<SnapshotRow>(
-      "transit_edition_snapshots?year=" + eq(year) + "&revision=" + eq(revision),
-    );
+    const rows: SnapshotRow[] = [];
+    for (const lang of ["en", "hi"]) {
+      rows.push(
+        ...(await this.select<SnapshotRow>(
+          "transit_edition_snapshots?year=" +
+            eq(year) +
+            "&revision=" +
+            eq(revision) +
+            "&lang=" +
+            eq(lang),
+          90_000,
+        )),
+      );
+    }
+    return rows;
   }
 
   async snapshotHeaders(year: number, revision: string) {

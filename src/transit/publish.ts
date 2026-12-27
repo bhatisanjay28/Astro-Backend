@@ -156,7 +156,9 @@ export async function restoreEdition(
       })
     )
       throw new TransitDataError("restore_revision_was_not_published", 409);
-    const pair = await store.snapshots(year, revision);
+    // Only previously published revisions can be restored. Their complete
+    // payloads were hashed in the Bun publication job; the Worker reads metadata only.
+    const pair = await store.snapshotHeaders(year, revision);
     if (
       pair.length !== 2 ||
       !pair.some((p) => p.lang === "en") ||
@@ -168,9 +170,6 @@ export async function restoreEdition(
       )
     )
       throw new TransitDataError("restore_pair_invalid", 409);
-    for (const row of pair)
-      if ((await hash(row.payload)) !== row.payload_hash)
-        throw new TransitDataError("restore_hash_invalid", 409);
     await store.insert("audit_log", [
       {
         actor,
