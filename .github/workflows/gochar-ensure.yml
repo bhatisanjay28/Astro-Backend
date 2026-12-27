@@ -1,0 +1,40 @@
+name: Ensure Gochar editions
+on:
+  schedule:
+    - cron: '41 18 * * *'
+    - cron: '11 1 * * *'
+  workflow_dispatch:
+    inputs:
+      request_key:
+        type: string
+        default: ''
+      year:
+        type: string
+        default: ''
+      publish:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: gochar-generation
+  cancel-in-progress: false
+jobs:
+  ensure:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.GOCHAR_AUTOPUBLISH == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/ensure-gochar.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GOCHAR_REQUEST_KEY: ${{ inputs.request_key }}
+          GOCHAR_YEAR: ${{ inputs.year }}
+          GOCHAR_MANUAL_PUBLISH: ${{ inputs.publish }}
+          GOCHAR_AUTOPUBLISH: ${{ vars.GOCHAR_AUTOPUBLISH }}

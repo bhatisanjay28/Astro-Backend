@@ -22,6 +22,9 @@ export type Bindings = {
   VASTU_UPLOADS_ENABLED?: string;
   /** Repository-scoped Actions write credential for dispatching the private plan scanner. */
   VASTU_SCANNER_GITHUB_TOKEN?: string;
+  GOCHAR_WORKFLOW_GITHUB_TOKEN?: string;
+  GOCHAR_AUTOMATION_ENABLED?: string;
+  GOCHAR_PUBLIC_ENABLED?: string;
   /** Google Places (New) API key — birthplace pickers; proxied server-side so
    * the browser never sees it. Without it, /places/* falls back to the
    * cities table (same response shape). */

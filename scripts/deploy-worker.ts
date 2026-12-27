@@ -112,7 +112,9 @@ async function confirmLive(
 
 /** Runs wrangler with its output echoed live and collected. */
 async function runWrangler(): Promise<{ exitCode: number; output: string }> {
-  const proc = Bun.spawn(["bunx", "wrangler", "deploy", "--var", "ENV:production"], {
+  const publicGochar = process.env.GOCHAR_PUBLIC_ENABLED === "true" ? "true" : "false";
+  const automaticGochar = process.env.GOCHAR_AUTOMATION_ENABLED === "true" ? "true" : "false";
+  const proc = Bun.spawn(["bunx", "wrangler", "deploy", "--var", "ENV:production", "--var", `GOCHAR_PUBLIC_ENABLED:${publicGochar}`, "--var", `GOCHAR_AUTOMATION_ENABLED:${automaticGochar}`], {
     stdout: "pipe",
     stderr: "pipe",
   });

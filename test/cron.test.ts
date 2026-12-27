@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import {
+  CRON_GOCHAR,
   CRON_VASTU_SCANNER,
   CRON_WATCHDOG,
   cronJobFor,
@@ -34,9 +35,10 @@ const wranglerJson = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, "")) as {
 const declaredCrons = wranglerJson.triggers.crons;
 
 describe("cron schedule map (wrangler.jsonc ⇄ cronJobFor)", () => {
-  it("declares both independent Worker watchdog schedules", () => {
-    expect(declaredCrons).toEqual([CRON_WATCHDOG, CRON_VASTU_SCANNER]);
+  it("declares all independent Worker watchdog schedules", () => {
+    expect(declaredCrons).toEqual([CRON_WATCHDOG, CRON_VASTU_SCANNER, CRON_GOCHAR]);
     expect(cronJobFor(CRON_VASTU_SCANNER)).toBe("vastu-scanner");
+    expect(cronJobFor(CRON_GOCHAR)).toBe("gochar");
   });
 
   it("maps the watchdog and retires the Worker warm trigger", async () => {
