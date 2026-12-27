@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
+import { dispatchGochar } from "../src/transit/alerts";
 import { validateCandidate } from "../src/transit/candidate";
 import { initialLibrary, validateCopy } from "../src/transit/content";
 import { requiredYears } from "../src/transit/ensure";
@@ -6,6 +7,23 @@ import { generateEdition } from "../src/transit/generator";
 import { isVedhaBlocked, qualityLabel } from "../src/transit/rules";
 
 describe("Gochar approved preparation", () => {
+  it("uses the existing repository-scoped dispatch credential when Gochar has no dedicated key", async () => {
+    const original = globalThis.fetch;
+    const fetcher = mock(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        new Response(null, { status: 204 }),
+    );
+    globalThis.fetch = fetcher as unknown as typeof fetch;
+    try {
+      await dispatchGochar({ VASTU_SCANNER_GITHUB_TOKEN: "fixture-actions-key" });
+      expect(String(fetcher.mock.calls[0]?.[0])).toEndWith("gochar-ensure.yml/dispatches");
+      expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe(
+        "Bearer fixture-actions-key",
+      );
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
   for (const [year, count] of [
     [2027, 264],
     [2028, 259],

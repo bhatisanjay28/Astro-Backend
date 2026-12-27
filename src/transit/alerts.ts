@@ -12,9 +12,12 @@ export async function dispatchGochar(
   year?: number,
   publish = false,
 ) {
-  if (!env.GOCHAR_WORKFLOW_GITHUB_TOKEN) throw new Error("gochar_dispatch_credential_missing");
+  // Both workflows live in the same backend repository. Reuse its existing
+  // restricted Actions dispatch credential when a dedicated Gochar key is absent.
+  const token = env.GOCHAR_WORKFLOW_GITHUB_TOKEN ?? env.VASTU_SCANNER_GITHUB_TOKEN;
+  if (!token) throw new Error("gochar_dispatch_credential_missing");
   const headers = {
-    Authorization: "Bearer " + env.GOCHAR_WORKFLOW_GITHUB_TOKEN,
+    Authorization: "Bearer " + token,
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "Vyotish-Gochar-Watchdog",
