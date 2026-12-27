@@ -166,6 +166,6 @@ assert.equal(await count("select count(*) from transit_alerts where resolved_at 
 console.log("2029 automatic generation, recovery and alert resolution passed.");
 }
 if(process.argv.includes("--serve")){
- const server=Bun.serve({port:4390,fetch(req){return app.fetch(req,env,execCtx);}});
+ const server=Bun.serve({hostname:"127.0.0.1",port:4390,fetch(req){return app.fetch(req,env,execCtx);}});
  console.log("Local Gochar QA API listening",server.port);
 }else await db.close();
