@@ -12,7 +12,6 @@ import {
   type Locale,
   listAlerts,
   type Row,
-  type SnapshotRow,
   TransitDataError,
   TransitStore,
 } from "../../transit/repository";
@@ -284,7 +283,13 @@ adminTransitRoute.get(prefix + "/editions/:year/preview", read, async (c) => {
   const edition = await store.edition(year);
   if (!edition || !edition.candidate_id) throw new TransitDataError("candidate_missing", 404);
   const snap = (
-    await store.select<SnapshotRow>(
+    await store.select<{
+      revision: string;
+      payload_hash: string | null;
+      events: unknown;
+      copy: unknown;
+      edition_copy: unknown;
+    }>(
       "transit_edition_snapshots?year=" +
         eq(year) +
         "&lang=" +
@@ -292,11 +297,16 @@ adminTransitRoute.get(prefix + "/editions/:year/preview", read, async (c) => {
         "&candidate_id=" +
         eq(edition.candidate_id) +
         (revision ? "&revision=" + eq(keyOf(revision)) : "") +
-        "&order=created_at.desc&limit=1",
+        "&select=revision,payload_hash,events:payload->events,copy:payload->copy,edition_copy:payload->edition_copy&order=created_at.desc&limit=1",
     )
   )[0];
   if (!snap || !snap.payload_hash) throw new TransitDataError("preview_unavailable", 404);
-  return c.json({ data: { revision: snap.revision, payload: snap.payload } });
+  return c.json({
+    data: {
+      revision: snap.revision,
+      payload: { events: snap.events, copy: snap.copy, edition_copy: snap.edition_copy },
+    },
+  });
 });
 
 async function queue(
