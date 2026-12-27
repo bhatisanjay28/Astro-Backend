@@ -20,7 +20,7 @@ await cleanDb.exec(
   "create role anon;create role authenticated;create role service_role bypassrls;",
 );
 await cleanDb.exec(migration("20261224120000_gochar_transit_foundation.sql"));
-await cleanDb.exec(migration("20261227123000_gochar_recovery.sql"));
+await cleanDb.exec(migration("20261227133428_gochar_recovery.sql"));
 assert.equal(
   Number((await cleanDb.query("select count(*) from transit_edition_snapshots")).rows[0].count),
   0,
@@ -30,7 +30,7 @@ await db.exec(migration("20261224120000_gochar_transit_foundation.sql"));
 await db.exec(
   "insert into transit_editions(year,status,published_revision) values(2027,'published','r1');insert into transit_edition_snapshots(revision,year,lang,payload) values('r1',2027,'en','{\"events\":[]}');",
 );
-await db.exec(migration("20261227123000_gochar_recovery.sql"));
+await db.exec(migration("20261227133428_gochar_recovery.sql"));
 await db.exec(
   "create table audit_log(id uuid default gen_random_uuid(),actor text,action text,entity text,entity_id text,details jsonb,created_at timestamptz default now());create table admin_users(user_id text primary key,email text,role text,display_name text,is_active boolean,must_change_password boolean);insert into admin_users values('00000000-0000-0000-0000-000000000001','qa@example.invalid','admin','QA',true,false);",
 );
