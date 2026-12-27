@@ -121,6 +121,7 @@ export async function runGocharWatchdog(env: Bindings, now = new Date()) {
         resolved_at: now.toISOString(),
         resolved_by: "gochar-watchdog",
       });
+    console.info(`[gochar] watchdog healthy; required editions=${required.join(",")}`);
     return;
   }
   if (!open.length) {
