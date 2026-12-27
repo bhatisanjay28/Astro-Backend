@@ -47,5 +47,6 @@ export const TRANSIT_SLUGS = {
   print: (year: number) => `/gochar/${year}/print/`,
 } as const;
 
-export const GENERATOR_VERSION = "gochar-generator-1.0.0";
-export const ENGINE_VERSION = "sr01-project-engine";
+export const GENERATOR_VERSION = "gochar-generator-2.0.0";
+export const ENGINE_VERSION = "shared-kundli-2";
+export const COMPOSER_VERSION = "gochar-content-2.1";

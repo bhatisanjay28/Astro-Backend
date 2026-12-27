@@ -9,7 +9,6 @@ import { pingFrontendDeployHook } from "./lib/deploy-hook";
 import { prunePanchangCache, storePanchang } from "./lib/panchang-cache";
 import { type PanchangWarmRun, readPanchangWarmHealth } from "./lib/panchang-warm-health";
 import { rest, type SupabaseCreds } from "./lib/supabase";
-import { ensureCurrentAndNext } from "./transit/ensure";
 
 type CronEnv = Pick<
   Bindings,
@@ -22,13 +21,15 @@ type CronEnv = Pick<
 
 export const CRON_WATCHDOG = "50 0 * * *"; // 06:20 IST — watchdog
 export const CRON_VASTU_SCANNER = "*/15 * * * *";
-export type CronJob = "watchdog" | "vastu-scanner";
+export const CRON_GOCHAR = "23 * * * *";
+export type CronJob = "watchdog" | "vastu-scanner" | "gochar";
 
 const PANCHANG_WARM_RETENTION_DAYS = 30;
 
 export function cronJobFor(cron: string): CronJob | undefined {
   if (cron === CRON_WATCHDOG) return "watchdog";
   if (cron === CRON_VASTU_SCANNER) return "vastu-scanner";
+  if (cron === CRON_GOCHAR) return "gochar";
 }
 
 type PanchangWarmResult = Omit<PanchangWarmRun, "ran_at"> & { error: string | null };
@@ -189,17 +190,6 @@ export async function runHoroscopeGeneration(env: CronEnv): Promise<void> {
   );
 }
 
-/** Runs separately from publishing so it can report an interrupted job. */
-export async function runTransitEnsureJob(env: CronEnv): Promise<void> {
-  try {
-    const result = await ensureCurrentAndNext(env);
-    console.log(
-      `[cron] transit ensure: years=${result.years.join(",")} blocked=${result.blocked.join(",") || "none"}`,
-    );
-  } catch (err) {
-    console.error("[cron] transit ensure failed:", err);
-  }
-}
 /** Runs separately from publishing so it can report an interrupted job. */
 export async function runHoroscopeWatchdogJob(env: WatchdogEnv): Promise<void> {
   const outcome = await runHoroscopeWatchdog(env);

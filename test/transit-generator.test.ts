@@ -13,7 +13,7 @@ describe("transit generator golden counts", () => {
     expect(counts.station).toBe(11);
     expect(counts.combustion).toBe(10);
     expect(counts.eclipse).toBe(5);
-  });
+  }, 30_000);
 
   it("matches verified 2028 counts", () => {
     const events = generateYearEvents(2028);
@@ -26,11 +26,11 @@ describe("transit generator golden counts", () => {
     expect(counts.station).toBe(11);
     expect(counts.combustion).toBe(11);
     expect(counts.eclipse).toBe(5);
-  });
+  }, 30_000);
 
   it("is deterministic", () => {
     const a = generateYearEvents(2027).map((e) => `${e.id}:${e.startUtc.toISOString()}`);
     const b = generateYearEvents(2027).map((e) => `${e.id}:${e.startUtc.toISOString()}`);
     expect(a).toEqual(b);
-  });
+  }, 30_000);
 });

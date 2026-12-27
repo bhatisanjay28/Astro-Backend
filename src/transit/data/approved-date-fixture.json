@@ -1,0 +1,3667 @@
+{
+  "2027": [
+    {
+      "id": "CBT-2027-001",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2026-12-31T18:30:00Z",
+      "end_utc": "2027-01-23T13:21:50.009Z"
+    },
+    {
+      "id": "ING-2027-001",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-01-01T17:53:00.541Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-002",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-01-09T19:07:35.712Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-001",
+      "kind": "station",
+      "planet": "mars",
+      "start_utc": "2027-01-10T13:01:12.069Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-003",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-01-14T15:40:28.197Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-004",
+      "kind": "sign_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-01-24T19:58:41.557Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-001",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-01-24T19:58:41.557Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-005",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-01-27T22:04:59.487Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-006",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-01-29T13:11:49.496Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2027-001",
+      "kind": "eclipse",
+      "planet": "sun",
+      "start_utc": "2027-02-06T15:59:32.957Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-002",
+      "kind": "nakshatra_ingress",
+      "planet": "saturn",
+      "start_utc": "2027-02-08T02:59:53.847Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-002",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2027-02-09T17:35:43.651Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-002",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-02-12T08:06:32.87Z",
+      "end_utc": "2027-02-24T13:57:10.59Z"
+    },
+    {
+      "id": "ING-2027-007",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-02-13T04:39:08.216Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2027-002",
+      "kind": "eclipse",
+      "planet": "moon",
+      "start_utc": "2027-02-20T23:12:44.142Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-008",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-02-23T23:13:41.337Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-009",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-02-24T09:46:07.675Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-003",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2027-03-03T12:34:52.015Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-010",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-03-09T18:44:06.386Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-011",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-03-11T23:36:33.75Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-012",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-03-15T01:30:04.394Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-003",
+      "kind": "combustion",
+      "planet": "saturn",
+      "start_utc": "2027-03-21T08:12:27.509Z",
+      "end_utc": "2027-04-25T07:05:33.763Z"
+    },
+    {
+      "id": "ING-2027-013",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-03-21T13:21:35.507Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-004",
+      "kind": "station",
+      "planet": "mars",
+      "start_utc": "2027-04-01T14:10:30.175Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-014",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-04-05T10:47:07.441Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-003",
+      "kind": "nakshatra_ingress",
+      "planet": "rahu",
+      "start_utc": "2027-04-10T11:04:03.896Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-005",
+      "kind": "station",
+      "planet": "jupiter",
+      "start_utc": "2027-04-13T02:13:08.378Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-015",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-04-14T09:58:08.818Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-004",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-04-15T06:49:20.815Z",
+      "end_utc": "2027-05-11T07:13:42.216Z"
+    },
+    {
+      "id": "ING-2027-016",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-04-15T09:50:14.208Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-017",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-04-22T02:42:53.437Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-018",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-04-26T06:17:31.171Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-019",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-05-06T07:06:19.906Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-020",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-05-10T03:18:27.201Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-021",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-05-15T06:49:16.859Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-022",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-05-23T13:02:33.148Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-023",
+      "kind": "sign_ingress",
+      "planet": "saturn",
+      "start_utc": "2027-06-03T00:32:54.023Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-004",
+      "kind": "nakshatra_ingress",
+      "planet": "saturn",
+      "start_utc": "2027-06-03T00:32:54.023Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-024",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-06-03T19:10:27.758Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-006",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2027-06-10T18:18:53.568Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-005",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-06-15T00:02:24.799Z",
+      "end_utc": "2027-07-01T21:00:24.169Z"
+    },
+    {
+      "id": "ING-2027-025",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-06-15T13:25:25.56Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-026",
+      "kind": "sign_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-06-25T23:45:05.932Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-005",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-06-25T23:45:05.932Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-027",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-06-28T09:08:51.078Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-007",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2027-07-04T19:40:26.659Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-028",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-07-04T23:04:20.375Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-006",
+      "kind": "combustion",
+      "planet": "venus",
+      "start_utc": "2027-07-06T15:09:32.606Z",
+      "end_utc": "2027-09-17T17:18:03.691Z"
+    },
+    {
+      "id": "ING-2027-029",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-07-17T00:18:27.201Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2027-003",
+      "kind": "eclipse",
+      "planet": "moon",
+      "start_utc": "2027-07-18T16:02:54.88Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-030",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-07-22T20:15:55.15Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-007",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-07-29T09:27:23.773Z",
+      "end_utc": "2027-08-26T14:16:17.562Z"
+    },
+    {
+      "id": "ING-2027-031",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-07-30T13:01:10.75Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2027-004",
+      "kind": "eclipse",
+      "planet": "sun",
+      "start_utc": "2027-08-02T10:06:34.636Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-008",
+      "kind": "station",
+      "planet": "saturn",
+      "start_utc": "2027-08-09T17:52:17.034Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-006",
+      "kind": "nakshatra_ingress",
+      "planet": "ketu",
+      "start_utc": "2027-08-14T05:57:09.711Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-032",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-08-14T06:22:48.237Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-033",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-08-16T04:03:52.909Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-008",
+      "kind": "combustion",
+      "planet": "jupiter",
+      "start_utc": "2027-08-16T14:12:45.966Z",
+      "end_utc": "2027-09-14T21:43:15.628Z"
+    },
+    {
+      "id": "ECL-2027-005",
+      "kind": "eclipse",
+      "planet": "moon",
+      "start_utc": "2027-08-17T07:13:44.931Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-034",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-08-17T08:43:14.531Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-035",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-08-24T04:21:06.503Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-007",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-08-30T18:59:22.646Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-036",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-08-30T20:30:36.474Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-037",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-09-09T09:10:14.135Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-038",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-09-17T08:40:04.687Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-039",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-09-21T12:50:55.737Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-040",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-10-03T12:54:02.284Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-009",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2027-10-07T14:40:01.39Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-041",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-10-07T19:58:16.508Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-009",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-10-13T21:58:21.341Z",
+      "end_utc": "2027-10-25T17:45:34.276Z"
+    },
+    {
+      "id": "ING-2027-042",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-10-17T20:38:41.63Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-043",
+      "kind": "sign_ingress",
+      "planet": "saturn",
+      "start_utc": "2027-10-20T00:49:34.657Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-008",
+      "kind": "nakshatra_ingress",
+      "planet": "saturn",
+      "start_utc": "2027-10-20T00:49:34.657Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-044",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-10-21T02:45:03.954Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-045",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-10-27T16:27:03.119Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-010",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2027-10-28T14:10:40.722Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-009",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-11-04T15:12:44.428Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-046",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-11-05T11:40:26.44Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-047",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-11-16T20:28:35.843Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2027-010",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-11-16T23:15:48.558Z",
+      "end_utc": "2027-12-31T18:30:00Z"
+    },
+    {
+      "id": "ING-2027-048",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-11-18T03:15:28.563Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-049",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-11-20T20:37:56.147Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-050",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-11-25T18:59:27.919Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-051",
+      "kind": "sign_ingress",
+      "planet": "jupiter",
+      "start_utc": "2027-11-26T13:06:41.659Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-052",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2027-12-14T20:36:38.363Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-053",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2027-12-15T02:40:46.215Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-054",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2027-12-16T11:09:02.503Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2027-010",
+      "kind": "nakshatra_ingress",
+      "planet": "rahu",
+      "start_utc": "2027-12-18T01:16:59.969Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2027-011",
+      "kind": "station",
+      "planet": "saturn",
+      "start_utc": "2027-12-24T02:49:29.603Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2027-055",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2027-12-27T07:34:27.406Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-001",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2026-12-31T23:17:03.705Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-002",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-03T09:30:32.958Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-003",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-05T21:37:17.694Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-001",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-01-06T17:44:30.995Z",
+      "end_utc": "2027-01-08T23:03:58.622Z"
+    },
+    {
+      "id": "MNG-2027-004",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-08T10:29:12.318Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-005",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-10T23:05:05.859Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-006",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-13T10:10:13.256Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-007",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-15T18:21:11.996Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-008",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-17T22:51:50.228Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-009",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-20T00:08:31.303Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-010",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-21T23:39:55.458Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-011",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-23T23:23:29.984Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-012",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-26T01:15:05.932Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-013",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-28T06:38:43.387Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-014",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-01-30T15:52:05.609Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-015",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-02T03:51:39.242Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-016",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-04T16:48:22.587Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-002",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-02-05T13:35:41.234Z",
+      "end_utc": "2027-02-07T17:57:43.988Z"
+    },
+    {
+      "id": "MNG-2027-017",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-07T05:06:40.781Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-018",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-09T15:47:02.386Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-019",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-12T00:12:10.15Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-020",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-14T05:57:55.853Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-021",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-16T09:04:57.069Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-022",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-18T10:12:40.912Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-023",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-20T10:37:51.093Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-024",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-22T12:00:14.281Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-025",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-24T16:00:24.609Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-026",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-02-26T23:44:16.493Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-027",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-01T10:57:13.227Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-028",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-03T23:50:48.705Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-029",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-06T12:04:45.863Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-003",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-03-07T08:16:45.248Z",
+      "end_utc": "2027-03-09T10:11:11.263Z"
+    },
+    {
+      "id": "MNG-2027-030",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-08T22:10:18.529Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-031",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-11T05:50:03.222Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-032",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-13T11:25:05.566Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-033",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-15T15:21:37.704Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-034",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-17T18:02:53.144Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-035",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-19T20:01:42.171Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-036",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-21T22:14:53.407Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-037",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-24T02:03:17.093Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-038",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-26T08:48:03.909Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-039",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-28T19:01:58.212Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-040",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-03-31T07:37:45.159Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-041",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-02T20:03:02.591Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-042",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-05T06:02:07Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-004",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-04-06T00:10:51.049Z",
+      "end_utc": "2027-04-07T22:58:59.354Z"
+    },
+    {
+      "id": "MNG-2027-043",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-07T12:55:41.82Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-044",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-09T17:26:41.806Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-045",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-11T20:44:25.722Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-046",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-13T23:42:29.706Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-047",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-16T02:48:23.026Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-048",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-18T06:21:59.456Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-049",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-20T11:01:34.921Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-050",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-22T17:47:11.175Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-051",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-25T03:27:37.616Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-052",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-27T15:41:22.909Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-053",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-04-30T04:24:01.844Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-054",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-02T14:53:27.568Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-055",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-04T21:44:55.824Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-005",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-05-05T12:47:00.409Z",
+      "end_utc": "2027-05-07T08:44:21.766Z"
+    },
+    {
+      "id": "MNG-2027-056",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-07T01:25:53.906Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-057",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-09T03:26:25.106Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-058",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-11T05:20:35.302Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-059",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-13T08:11:03.793Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-060",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-15T12:22:31.757Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-061",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-17T18:03:28.739Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-062",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-20T01:33:11.601Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-063",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-22T11:20:27.391Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-064",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-24T23:23:12.846Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-065",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-27T12:19:33.119Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-066",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-05-29T23:39:04.701Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-067",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-01T07:19:56.63Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-068",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-03T11:07:49.994Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-006",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-06-03T22:35:33.324Z",
+      "end_utc": "2027-06-05T16:28:57.157Z"
+    },
+    {
+      "id": "MNG-2027-069",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-05T12:20:37.059Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-070",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-07T12:50:26.732Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-071",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-09T14:18:15.556Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-072",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-11T17:47:56Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-073",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-13T23:40:46.875Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-074",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-16T07:51:41Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-075",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-18T18:10:33.25Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-076",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-21T06:19:15.321Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-077",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-23T19:20:57.933Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-078",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-26T07:22:24.286Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-079",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-28T16:18:32.255Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-080",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-06-30T21:12:35.859Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-081",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-02T22:43:40.458Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-007",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-07-03T06:36:04.525Z",
+      "end_utc": "2027-07-04T23:21:23.421Z"
+    },
+    {
+      "id": "MNG-2027-082",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-04T22:31:56.454Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-083",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-06T22:33:34.671Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-084",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-09T00:29:34.95Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-085",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-11T05:23:31.303Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-086",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-13T13:27:50.58Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-087",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-16T00:09:49.086Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-088",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-18T12:33:55.985Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-089",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-21T01:34:20.815Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-090",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-23T13:49:11.366Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-091",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-25T23:44:03.968Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-092",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-28T06:09:18.104Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-093",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-07-30T08:59:53.847Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-094",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-01T09:18:10.722Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-008",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-08-01T13:50:27.831Z",
+      "end_utc": "2027-08-03T06:21:48.909Z"
+    },
+    {
+      "id": "MNG-2027-095",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-03T08:46:44.808Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-096",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-05T09:19:41.688Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-097",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-07T12:37:36.81Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-098",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-09T19:37:21.43Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-099",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-12T06:04:11.586Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-100",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-14T18:37:07.807Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-101",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-17T07:34:39.272Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-102",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-19T19:35:23.437Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-103",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-22T05:41:14.559Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-104",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-24T13:08:50.199Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-105",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-26T17:36:46.932Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-106",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-28T19:23:31.523Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-107",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-08-30T19:32:56.44Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-009",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-08-30T21:11:39.169Z",
+      "end_utc": "2027-09-01T14:20:49.144Z"
+    },
+    {
+      "id": "MNG-2027-108",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-01T19:43:12.773Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-109",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-03T21:46:28.769Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-110",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-06T03:17:30.511Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-111",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-08T12:47:02.386Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-112",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-11T01:07:10.663Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-113",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-13T14:04:01.918Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-114",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-16T01:43:42.435Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-115",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-18T11:17:51.166Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-116",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-20T18:42:32.123Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-117",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-23T00:02:34.027Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-118",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-25T03:22:21.21Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-119",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-27T05:03:36.21Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-010",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-09-29T05:25:33.25Z",
+      "end_utc": "2027-10-01T00:05:33.984Z"
+    },
+    {
+      "id": "MNG-2027-120",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-09-29T06:03:57.084Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-121",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-01T07:56:34.994Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-122",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-03T12:26:44.222Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-123",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-05T20:45:18.456Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-124",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-08T08:28:56.278Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-125",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-10T21:25:52.148Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-126",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-13T09:01:27.45Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-127",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-15T17:59:26.82Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-128",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-18T00:31:40.853Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-129",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-20T05:24:32.606Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-130",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-22T09:12:54.316Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-131",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-24T12:11:46.42Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-132",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-26T14:40:25.781Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-011",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-10-28T15:18:27.201Z",
+      "end_utc": "2027-10-30T12:22:14.618Z"
+    },
+    {
+      "id": "MNG-2027-133",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-28T17:29:20.009Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-134",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-10-30T22:00:55.59Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-135",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-02T05:36:38.363Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-136",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-04T16:36:57.699Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-137",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-07T05:29:50.99Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-138",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-09T17:27:17.401Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-139",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-12T02:25:37.865Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-140",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-14T08:12:47.943Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-141",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-16T11:52:54.609Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-142",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-18T14:43:32.328Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-143",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-20T17:37:14.618Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-144",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-22T20:57:41.352Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-145",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-25T01:03:14.018Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-012",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-11-27T03:37:26.922Z",
+      "end_utc": "2027-11-29T03:43:33.427Z"
+    },
+    {
+      "id": "MNG-2027-146",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-27T06:31:36.239Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-147",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-11-29T14:17:34.027Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-148",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-02T00:54:25.355Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-149",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-04T13:37:47.796Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-150",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-07T02:09:34.144Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-151",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-09T11:57:06.415Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-152",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-11T17:57:21.576Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-153",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-13T20:52:12.421Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-154",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-15T22:15:21.752Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-155",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-17T23:41:40.927Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-156",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-20T02:19:30.703Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-157",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-22T06:44:19.569Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-158",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-24T13:09:50.184Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2027-013",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2027-12-26T18:53:04.935Z",
+      "end_utc": "2027-12-28T21:58:49.027Z"
+    },
+    {
+      "id": "MNG-2027-159",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-26T21:44:49.232Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2027-160",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-29T08:33:50.273Z",
+      "end_utc": null
+    }
+  ],
+  "2028": [
+    {
+      "id": "CBT-2028-001",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2027-12-31T18:30:00Z",
+      "end_utc": "2028-01-05T05:35:17.943Z"
+    },
+    {
+      "id": "ING-2028-001",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-01-02T15:25:50.17Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-002",
+      "kind": "combustion",
+      "planet": "mars",
+      "start_utc": "2028-01-04T12:47:48.529Z",
+      "end_utc": "2028-06-05T14:48:26.322Z"
+    },
+    {
+      "id": "ING-2028-002",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-01-08T13:46:25.912Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2028-001",
+      "kind": "eclipse",
+      "planet": "moon",
+      "start_utc": "2028-01-12T04:13:00.859Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-001",
+      "kind": "station",
+      "planet": "jupiter",
+      "start_utc": "2028-01-12T08:48:40.824Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-003",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-01-14T21:53:55.034Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-002",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2028-01-24T11:03:49.394Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2028-002",
+      "kind": "eclipse",
+      "planet": "sun",
+      "start_utc": "2028-01-26T15:07:42.381Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-003",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2028-01-27T08:13:58.476Z",
+      "end_utc": "2028-02-08T00:14:12.099Z"
+    },
+    {
+      "id": "ING-2028-004",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-02-02T12:53:51.078Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-005",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-02-03T10:13:42.875Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-006",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-02-13T10:52:55.488Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-003",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2028-02-14T12:38:38.114Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-007",
+      "kind": "sign_ingress",
+      "planet": "saturn",
+      "start_utc": "2028-02-23T14:28:43.094Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-001",
+      "kind": "nakshatra_ingress",
+      "planet": "saturn",
+      "start_utc": "2028-02-23T14:28:43.094Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-008",
+      "kind": "sign_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-02-28T14:00:07.909Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-009",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-02-28T14:44:03.309Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-010",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-03-09T04:37:06.269Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-011",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-03-12T11:07:37.469Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-012",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-03-14T07:44:47.034Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-002",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-03-25T16:57:52.118Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-004",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2028-03-28T06:09:56.337Z",
+      "end_utc": "2028-04-24T20:34:13.343Z"
+    },
+    {
+      "id": "ING-2028-013",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-03-28T08:20:59.691Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-014",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-03-28T12:51:24.74Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-005",
+      "kind": "combustion",
+      "planet": "saturn",
+      "start_utc": "2028-04-02T22:41:16.097Z",
+      "end_utc": "2028-05-08T06:04:32.021Z"
+    },
+    {
+      "id": "ING-2028-015",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-04-12T18:19:36.415Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-016",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-04-13T16:14:09.242Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-017",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-04-20T07:56:06.649Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-003",
+      "kind": "nakshatra_ingress",
+      "planet": "ketu",
+      "start_utc": "2028-04-21T20:36:19.906Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-018",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-04-27T14:49:30.921Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-004",
+      "kind": "station",
+      "planet": "venus",
+      "start_utc": "2028-05-10T23:01:49.422Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-005",
+      "kind": "station",
+      "planet": "jupiter",
+      "start_utc": "2028-05-13T19:57:40.253Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-019",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-05-14T13:06:42.318Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-006",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2028-05-21T08:39:24.477Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-006",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2028-05-24T14:02:27.656Z",
+      "end_utc": "2028-06-10T14:39:45.57Z"
+    },
+    {
+      "id": "CBT-2028-007",
+      "kind": "combustion",
+      "planet": "venus",
+      "start_utc": "2028-05-27T07:42:29.925Z",
+      "end_utc": "2028-06-06T12:21:19.247Z"
+    },
+    {
+      "id": "ING-2028-020",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-05-30T18:53:53.056Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-007",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2028-06-14T06:07:11.542Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-021",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-06-14T19:43:45.072Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-004",
+      "kind": "nakshatra_ingress",
+      "planet": "saturn",
+      "start_utc": "2028-06-15T20:15:45.921Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-008",
+      "kind": "station",
+      "planet": "venus",
+      "start_utc": "2028-06-22T22:13:00.687Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-022",
+      "kind": "sign_ingress",
+      "planet": "ketu",
+      "start_utc": "2028-06-23T18:02:51.825Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-023",
+      "kind": "sign_ingress",
+      "planet": "rahu",
+      "start_utc": "2028-06-23T18:02:51.825Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-005",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-07-02T01:29:35.39Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-024",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-07-05T11:32:27.216Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2028-003",
+      "kind": "eclipse",
+      "planet": "moon",
+      "start_utc": "2028-07-06T18:19:38.379Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-025",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-07-12T09:45:18.237Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-008",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2028-07-13T00:33:19.73Z",
+      "end_utc": "2028-08-08T10:36:39.242Z"
+    },
+    {
+      "id": "ING-2028-026",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-07-16T06:36:17.709Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-027",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-07-21T09:08:04.276Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2028-004",
+      "kind": "eclipse",
+      "planet": "sun",
+      "start_utc": "2028-07-22T02:55:24.627Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-028",
+      "kind": "sign_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-07-24T10:00:25.927Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-029",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-08-01T07:02:16.01Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-030",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-08-05T02:10:26.878Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-031",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-08-16T14:58:37.382Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-009",
+      "kind": "station",
+      "planet": "saturn",
+      "start_utc": "2028-08-22T22:16:46.786Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-032",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-08-23T07:53:48.222Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-006",
+      "kind": "nakshatra_ingress",
+      "planet": "rahu",
+      "start_utc": "2028-08-25T15:36:30.234Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-033",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-08-26T14:47:29.633Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-034",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-08-31T16:03:47.636Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-007",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-09-13T16:30:10.326Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-009",
+      "kind": "combustion",
+      "planet": "jupiter",
+      "start_utc": "2028-09-16T03:05:08.275Z",
+      "end_utc": "2028-10-14T19:16:40.194Z"
+    },
+    {
+      "id": "ING-2028-035",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-09-16T14:51:20.346Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-010",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2028-09-19T16:30:53.172Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-010",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2028-09-26T11:36:11.337Z",
+      "end_utc": "2028-10-08T20:28:47.709Z"
+    },
+    {
+      "id": "ING-2028-036",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-09-27T11:43:13.871Z",
+      "end_utc": null
+    },
+    {
+      "id": "STA-2028-011",
+      "kind": "station",
+      "planet": "mercury",
+      "start_utc": "2028-10-11T10:29:45.937Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-037",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-10-14T04:52:05.39Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-038",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-10-17T02:45:25.706Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-039",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-10-22T20:00:31.64Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBT-2028-011",
+      "kind": "combustion",
+      "planet": "mercury",
+      "start_utc": "2028-10-28T10:22:47.357Z",
+      "end_utc": "2028-12-15T18:32:46.113Z"
+    },
+    {
+      "id": "ING-2028-040",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-10-30T02:59:56.484Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-008",
+      "kind": "nakshatra_ingress",
+      "planet": "saturn",
+      "start_utc": "2028-11-02T13:45:49.657Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-009",
+      "kind": "nakshatra_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-11-15T22:52:30.438Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-041",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-11-16T02:31:55.575Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-042",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-11-16T09:34:56.63Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-043",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-11-17T13:14:40.224Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-044",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-12-06T16:33:50.492Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-045",
+      "kind": "sign_ingress",
+      "planet": "mars",
+      "start_utc": "2028-12-08T16:51:15.292Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-046",
+      "kind": "sign_ingress",
+      "planet": "venus",
+      "start_utc": "2028-12-10T13:27:03.778Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-047",
+      "kind": "sign_ingress",
+      "planet": "sun",
+      "start_utc": "2028-12-15T17:11:09.726Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-048",
+      "kind": "sign_ingress",
+      "planet": "jupiter",
+      "start_utc": "2028-12-26T08:07:20.99Z",
+      "end_utc": null
+    },
+    {
+      "id": "ING-2028-049",
+      "kind": "sign_ingress",
+      "planet": "mercury",
+      "start_utc": "2028-12-26T16:43:14.091Z",
+      "end_utc": null
+    },
+    {
+      "id": "NAK-2028-010",
+      "kind": "nakshatra_ingress",
+      "planet": "ketu",
+      "start_utc": "2028-12-29T10:54:20.522Z",
+      "end_utc": null
+    },
+    {
+      "id": "ECL-2028-005",
+      "kind": "eclipse",
+      "planet": "moon",
+      "start_utc": "2028-12-31T16:51:54.549Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-001",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2027-12-31T21:10:04.906Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-002",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-03T10:04:22.572Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-003",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-05T21:01:32.724Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-004",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-08T04:18:27.64Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-005",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-10T07:44:50.99Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-006",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-12T08:31:37.777Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-007",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-14T08:26:00.937Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-008",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-16T09:15:58.886Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-009",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-18T12:26:23.788Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-010",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-20T18:39:35.463Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-011",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-23T03:48:08.964Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-001",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-01-25T12:47:16.888Z",
+      "end_utc": "2028-01-27T17:49:17.738Z"
+    },
+    {
+      "id": "MNG-2028-012",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-25T15:10:25.341Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-013",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-28T03:52:10.883Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-014",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-01-30T16:47:39.74Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-015",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-02T04:28:13.651Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-016",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-04T13:17:56.659Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-017",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-06T18:21:57.479Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-018",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-08T19:59:30.995Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-019",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-10T19:33:11.601Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-020",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-12T18:58:30.57Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-021",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-14T20:15:15.6Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-022",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-17T00:56:41.806Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-023",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-19T09:31:36.898Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-024",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-21T21:06:40.56Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-002",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-02-24T07:56:54.11Z",
+      "end_utc": "2028-02-26T13:10:00.731Z"
+    },
+    {
+      "id": "MNG-2028-025",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-24T10:02:05.463Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-026",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-26T22:49:35.097Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-027",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-02-29T10:28:26.835Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-028",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-02T20:05:21.679Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-029",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-05T02:48:02.591Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-030",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-07T06:12:47.724Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-031",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-09T06:52:24.066Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-032",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-11T06:15:33.837Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-033",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-13T06:24:00.087Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-034",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-15T09:20:40.355Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-035",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-17T16:25:01.83Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-036",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-20T03:21:50.887Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-037",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-22T16:18:15.775Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-003",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-03-25T02:27:04.877Z",
+      "end_utc": "2028-03-27T06:13:36.503Z"
+    },
+    {
+      "id": "MNG-2028-038",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-25T05:01:42.171Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-039",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-27T16:15:52.734Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-040",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-03-30T01:37:48.456Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-041",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-01T08:55:05.125Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-042",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-03T13:47:45.672Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-043",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-05T16:11:47.519Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-044",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-07T16:49:16.64Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-045",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-09T17:12:30.805Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-046",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-11T19:20:46.068Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-047",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-14T00:59:53.627Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-048",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-16T10:44:41.102Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-049",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-18T23:15:22.191Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-050",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-21T11:58:51.225Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-004",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-04-23T18:51:16.171Z",
+      "end_utc": "2028-04-25T20:14:51.869Z"
+    },
+    {
+      "id": "MNG-2028-051",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-23T22:56:54.769Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-052",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-26T07:37:47.137Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-053",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-28T14:20:32.665Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-054",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-04-30T19:24:22.279Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-055",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-02T22:54:09.316Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-056",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-05T01:03:29.838Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-057",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-07T02:41:52.133Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-058",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-09T05:16:22.177Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-059",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-11T10:25:24.901Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-060",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-13T19:10:33.031Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-061",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-16T07:00:25.268Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-062",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-18T19:42:39.813Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-063",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-21T06:48:17.534Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-005",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-05-23T08:40:15.234Z",
+      "end_utc": "2028-05-25T07:24:39.418Z"
+    },
+    {
+      "id": "MNG-2028-064",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-23T15:07:05.609Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-065",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-25T20:55:03.807Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-066",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-28T01:03:20.609Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-067",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-05-30T04:16:40.853Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-068",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-01T07:04:21.253Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-069",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-03T09:56:02.914Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-070",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-05T13:39:24.696Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-071",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-07T19:18:36.869Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-072",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-10T03:47:50.507Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-073",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-12T15:06:24.74Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-074",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-15T03:45:16.259Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-075",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-17T15:18:58.841Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-076",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-19T23:57:24.872Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-006",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-06-21T20:08:21.635Z",
+      "end_utc": "2028-06-23T16:22:12.421Z"
+    },
+    {
+      "id": "MNG-2028-077",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-22T05:22:14.179Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-078",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-24T08:25:51.049Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-079",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-26T10:24:55.238Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-080",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-28T12:29:34.95Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-081",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-06-30T15:31:48.763Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-082",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-02T20:07:24.286Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-083",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-05T02:43:21.122Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-084",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-07T11:39:13.93Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-085",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-09T22:51:48.909Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-086",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-12T11:27:42.45Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-087",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-14T23:34:52.235Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-088",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-17T09:09:21.4Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-089",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-19T15:07:11.542Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-007",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-07-21T05:48:15.116Z",
+      "end_utc": "2028-07-22T23:56:05.771Z"
+    },
+    {
+      "id": "MNG-2028-090",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-21T17:50:34.203Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-091",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-23T18:39:56.557Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-092",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-25T19:16:23.056Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-093",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-27T21:13:18.046Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-094",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-07-30T01:34:45.863Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-095",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-01T08:42:00.703Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-096",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-03T18:18:23.906Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-097",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-06T05:48:18.412Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-098",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-08T18:24:08.656Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-099",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-11T06:52:19.453Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-100",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-13T17:30:27.245Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-101",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-16T00:47:15.57Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-102",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-18T04:17:07.221Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-008",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-08-19T14:17:28.753Z",
+      "end_utc": "2028-08-21T06:59:22.646Z"
+    },
+    {
+      "id": "MNG-2028-103",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-20T04:53:16.581Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-104",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-22T04:20:46.727Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-105",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-24T04:41:36.532Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-106",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-26T07:41:56.966Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-107",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-28T14:16:32.065Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-108",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-08-31T00:06:10.238Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-109",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-02T11:58:37.382Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-110",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-05T00:38:26.25Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-111",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-07T13:06:41Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-112",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-10T00:20:02.782Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-113",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-12T08:59:25.502Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-114",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-14T14:04:28.284Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-115",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-16T15:40:41.381Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-009",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-09-17T22:17:15.131Z",
+      "end_utc": "2028-09-19T14:30:25.927Z"
+    },
+    {
+      "id": "MNG-2028-116",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-18T15:06:35.946Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-117",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-20T14:25:24.682Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-118",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-22T15:48:43.241Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-119",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-24T20:55:11.058Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-120",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-27T06:03:08.964Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-121",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-09-29T17:56:57.846Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-122",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-02T06:42:23.554Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-123",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-04T18:58:12.773Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-124",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-07T06:02:57.099Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-125",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-09T15:17:21.284Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-126",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-11T21:49:35.316Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-127",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-14T01:09:31.727Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-128",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-16T01:48:39.066Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-010",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-10-17T06:35:23.656Z",
+      "end_utc": "2028-10-18T23:30:56.25Z"
+    },
+    {
+      "id": "MNG-2028-129",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-18T01:21:13.753Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-130",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-20T01:54:45.57Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-131",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-22T05:31:04.159Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-132",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-24T13:15:46.141Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-133",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-27T00:32:10.516Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-134",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-10-29T13:16:11.85Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-135",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-01T01:24:28.212Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-136",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-03T11:58:09.696Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-137",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-05T20:45:10.546Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-138",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-08T03:35:55.956Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-139",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-10T08:11:56.527Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-140",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-12T10:33:53.788Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-141",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-14T11:29:49.012Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-011",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-11-15T16:04:31.8Z",
+      "end_utc": "2028-11-17T10:55:29.076Z"
+    },
+    {
+      "id": "MNG-2028-142",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-16T12:32:52.045Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-143",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-18T15:34:48.719Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-144",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-20T22:04:41.029Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-145",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-23T08:17:09.637Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-146",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-25T20:43:12.553Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-147",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-28T08:57:59.149Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-148",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-11-30T19:17:01.947Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-149",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-03T03:14:41.761Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-150",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-05T09:12:06.854Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-151",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-07T13:36:32.65Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-152",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-09T16:48:33.134Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-153",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-11T19:14:44.179Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-154",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-13T21:43:36.063Z",
+      "end_utc": null
+    },
+    {
+      "id": "CBX-2028-012",
+      "kind": "combustion",
+      "planet": "moon",
+      "start_utc": "2028-12-15T03:31:11.85Z",
+      "end_utc": "2028-12-17T01:11:42.904Z"
+    },
+    {
+      "id": "MNG-2028-155",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-16T01:26:14.34Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-156",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-18T07:37:19.453Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-157",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-20T16:58:04.643Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-158",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-23T04:53:01.42Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-159",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-25T17:21:35.946Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-160",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-28T04:04:19.935Z",
+      "end_utc": null
+    },
+    {
+      "id": "MNG-2028-161",
+      "kind": "sign_ingress",
+      "planet": "moon",
+      "start_utc": "2028-12-30T11:47:43.476Z",
+      "end_utc": null
+    }
+  ]
+}

@@ -1,200 +1,300 @@
-import { rest, restList, supabaseCreds } from "../lib/supabase";
+import { sha256Hex } from "../lib/audit";
+import { rest, type SupabaseCreds, supabaseCreds } from "../lib/supabase";
 import { currentEditionYear } from "./time";
+
+export type TransitEnv = Parameters<typeof supabaseCreds>[0]["env"];
+export type Locale = "en" | "hi";
+export type Row = Record<string, unknown>;
+
+export class TransitDataError extends Error {
+  constructor(
+    message: string,
+    public readonly status = 503,
+  ) {
+    super(message);
+  }
+}
+
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const record = value as Row;
+    return (
+      "{" +
+      Object.keys(record)
+        .sort()
+        .map((key) => JSON.stringify(key) + ":" + canonical(record[key]))
+        .join(",") +
+      "}"
+    );
+  }
+  return JSON.stringify(value ?? null);
+}
+export const hash = (value: unknown) => sha256Hex(canonical(value));
+export const eq = (value: string | number) => "eq." + encodeURIComponent(String(value));
 
 export interface TransitEditionRow {
   year: number;
   status: string;
+  draft_status: string;
   published_at: string | null;
   published_revision: string | null;
   library_revision: string | null;
-  is_fallback: boolean;
+  candidate_id: string | null;
   lock_version: number;
+  lease_token: string | null;
+  lease_expires_at: string | null;
 }
 
-export async function listPublishedEditions(env: any): Promise<TransitEditionRow[]> {
-  const creds = supabaseCreds(env);
-  if (!creds) return [];
-  const rows = await restList(
-    creds,
-    "transit_editions?status=eq.published&select=year,status,published_at,published_revision,library_revision,is_fallback,lock_version&order=year.asc",
-  );
-  if (!rows || typeof rows !== "object" || !("rows" in rows)) return [];
-  return (rows as any).rows as TransitEditionRow[];
+export interface SnapshotRow {
+  year: number;
+  revision: string;
+  lang: Locale;
+  payload: Row;
+  payload_hash: string | null;
+  candidate_id: string | null;
+  library_revision: string | null;
+  schema_version: number | null;
+  created_at: string;
 }
 
-export async function getEdition(env: any, year: number): Promise<TransitEditionRow | null> {
-  const creds = supabaseCreds(env);
-  if (!creds) return null;
-  const rows = await restList(
-    creds,
-    `transit_editions?year=eq.${year}&select=year,status,published_at,published_revision,library_revision,is_fallback,lock_version`,
-  );
-  if (!rows || typeof rows !== "object" || !("rows" in rows)) return null;
-  return ((rows as any).rows as TransitEditionRow[])[0] ?? null;
-}
+export class TransitStore {
+  readonly creds: SupabaseCreds;
+  constructor(env: TransitEnv) {
+    const creds = supabaseCreds({ env });
+    if (!creds) throw new TransitDataError("transit_credentials_unavailable");
+    this.creds = creds;
+  }
 
-export async function resolveCurrentEdition(
-  env: any,
-): Promise<{ year: number; isFallback: boolean; publishedYears: number[] }> {
-  const target = currentEditionYear(new Date());
-  const published = await listPublishedEditions(env);
-  const publishedYears = published.map((r) => r.year).sort((a, b) => a - b);
-  let chosen = published.find((r) => r.year === target) ?? null;
-  let isFallback = false;
-  if (!chosen && publishedYears.length) {
-    const prior = publishedYears.filter((y) => y < target).pop();
-    if (prior !== undefined) {
-      chosen = published.find((r) => r.year === prior) ?? null;
-      isFallback = true;
+  async select<T>(resource: string): Promise<T[]> {
+    const result = await rest(this.creds, resource);
+    if (!result.ok) throw new TransitDataError("transit_read_failed_" + result.status);
+    const rows: unknown = await result.json();
+    if (!Array.isArray(rows)) throw new TransitDataError("transit_response_invalid");
+    return rows as T[];
+  }
+
+  async all<T>(resource: string): Promise<T[]> {
+    const result: T[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const join = resource.includes("?") ? "&" : "?";
+      const rows = await this.select<T>(resource + join + "limit=500&offset=" + offset);
+      result.push(...rows);
+      if (rows.length < 500) return result;
     }
   }
-  return { year: chosen?.year ?? target, isFallback, publishedYears };
-}
 
-export async function listEvents(env: any, year: number): Promise<any[]> {
-  const creds = supabaseCreds(env);
-  if (!creds) return [];
-  const res = await restList(
-    creds,
-    `transit_events?year=eq.${year}&select=id,kind,planet,start_utc,end_utc,public_payload&order=start_utc.asc`,
-  );
-  if (!res.ok) return [];
-  return res.rows;
-}
+  async insert(table: string, rows: Row[], ignoreDuplicates = false): Promise<void> {
+    for (let offset = 0; offset < rows.length; offset += 100) {
+      const res = await rest(this.creds, table, {
+        method: "POST",
+        headers: {
+          Prefer: ignoreDuplicates
+            ? "resolution=ignore-duplicates,return=minimal"
+            : "return=minimal",
+        },
+        body: JSON.stringify(rows.slice(offset, offset + 100)),
+      });
+      if (!res.ok)
+        throw new TransitDataError(
+          "transit_insert_failed_" + res.status,
+          res.status === 409 ? 409 : 503,
+        );
+    }
+  }
 
-export async function getSnapshot(
-  env: any,
-  year: number,
-  lang: string,
-  revision?: string | null,
-): Promise<any | null> {
-  const creds = supabaseCreds(env);
-  if (!creds) return null;
-  let q = `transit_edition_snapshots?year=eq.${year}&lang=eq.${lang}&select=revision,payload,payload_hash,created_at&order=created_at.desc&limit=1`;
-  if (revision)
-    q = `transit_edition_snapshots?year=eq.${year}&lang=eq.${lang}&revision=eq.${revision}&select=revision,payload,payload_hash,created_at&limit=1`;
-  const res = await restList(creds, q);
-  if (!res.ok || res.rows.length === 0) return null;
-  return res.rows[0];
-}
+  async patch<T>(resource: string, values: Row): Promise<T[]> {
+    const res = await rest(this.creds, resource, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(values),
+    });
+    if (!res.ok)
+      throw new TransitDataError(
+        "transit_update_failed_" + res.status,
+        res.status === 409 ? 409 : 503,
+      );
+    return (await res.json()) as T[];
+  }
 
-export async function upsertSnapshot(
-  env: any,
-  row: {
-    revision: string;
-    year: number;
-    lang: string;
-    payload: any;
-    library_revision?: string | null;
-    created_by?: string | null;
-  },
-): Promise<boolean> {
-  const creds = supabaseCreds(env);
-  if (!creds) return false;
-  const res = await rest(creds, "transit_edition_snapshots", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify([
+  async edition(year: number): Promise<TransitEditionRow | null> {
+    return (
+      (await this.select<TransitEditionRow>("transit_editions?year=" + eq(year) + "&limit=1"))[0] ??
+      null
+    );
+  }
+
+  async snapshots(year: number, revision: string): Promise<SnapshotRow[]> {
+    return this.select<SnapshotRow>(
+      "transit_edition_snapshots?year=" + eq(year) + "&revision=" + eq(revision),
+    );
+  }
+
+  async snapshotHeaders(year: number, revision: string) {
+    return this.select<Omit<SnapshotRow, "payload">>(
+      "transit_edition_snapshots?year=" +
+        eq(year) +
+        "&revision=" +
+        eq(revision) +
+        "&select=year,revision,lang,payload_hash,candidate_id,library_revision,schema_version,created_at",
+    );
+  }
+
+  async acquire(year: number): Promise<TransitEditionRow> {
+    await this.insert("transit_editions", [{ year, status: "draft" }], true);
+    const row = await this.edition(year);
+    if (!row) throw new TransitDataError("edition_missing");
+    const now = new Date();
+    if (row.lease_token && row.lease_expires_at && Date.parse(row.lease_expires_at) > now.getTime())
+      throw new TransitDataError("edition_busy", 409);
+    const token = crypto.randomUUID();
+    const updated = await this.patch<TransitEditionRow>(
+      "transit_editions?year=" + eq(year) + "&lock_version=" + eq(row.lock_version),
       {
-        revision: row.revision,
-        year: row.year,
-        lang: row.lang,
-        payload: row.payload,
-        library_revision: row.library_revision ?? null,
-        created_by: row.created_by ?? null,
+        lease_token: token,
+        lease_expires_at: new Date(now.getTime() + 20 * 60_000).toISOString(),
+        lock_version: row.lock_version + 1,
       },
-    ]),
-  });
-  return res.ok;
+    );
+    if (updated.length !== 1) throw new TransitDataError("edition_busy", 409);
+    return updated[0]!;
+  }
+
+  async fencedUpdate(row: TransitEditionRow, values: Row): Promise<TransitEditionRow> {
+    if (!row.lease_token) throw new TransitDataError("lease_missing", 409);
+    const updated = await this.patch<TransitEditionRow>(
+      "transit_editions?year=" +
+        eq(row.year) +
+        "&lock_version=" +
+        eq(row.lock_version) +
+        "&lease_token=" +
+        eq(row.lease_token) +
+        "&lease_expires_at=gt." +
+        encodeURIComponent(new Date().toISOString()),
+      { ...values, lock_version: row.lock_version + 1 },
+    );
+    if (updated.length !== 1) throw new TransitDataError("lease_lost", 409);
+    return updated[0]!;
+  }
+
+  async release(row: TransitEditionRow) {
+    if (row.lease_token)
+      await this.patch(
+        "transit_editions?year=" + eq(row.year) + "&lease_token=" + eq(row.lease_token),
+        { lease_token: null, lease_expires_at: null },
+      );
+  }
+
+  async eligible(): Promise<TransitEditionRow[]> {
+    const editions = await this.all<TransitEditionRow>(
+      "transit_editions?status=in.(published,archived)&published_revision=not.is.null&order=year.asc",
+    );
+    const states = await this.all<
+      Pick<
+        SnapshotRow,
+        "year" | "revision" | "lang" | "payload_hash" | "candidate_id" | "schema_version"
+      >
+    >(
+      "transit_edition_snapshots?select=year,revision,lang,payload_hash,candidate_id,schema_version&candidate_id=not.is.null&payload_hash=not.is.null&order=year.asc,revision.asc,lang.asc",
+    );
+    return editions.filter((edition) => {
+      const pair = states.filter(
+        (snapshot) =>
+          snapshot.year === edition.year &&
+          snapshot.revision === edition.published_revision &&
+          snapshot.schema_version === 2 &&
+          snapshot.candidate_id,
+      );
+      return (
+        pair.length === 2 &&
+        pair[0]?.candidate_id === pair[1]?.candidate_id &&
+        pair.some((s) => s.lang === "en") &&
+        pair.some((s) => s.lang === "hi")
+      );
+    });
+  }
 }
 
-export async function updateEditionPublished(
-  env: any,
-  year: number,
-  revision: string,
-  publishedBy?: string | null,
-): Promise<boolean> {
-  const creds = supabaseCreds(env);
-  if (!creds) return false;
-  const res = await rest(creds, `transit_editions?year=eq.${year}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({
-      status: "published",
-      published_revision: revision,
-      published_at: new Date().toISOString(),
-      published_by: publishedBy ?? null,
-    }),
-  });
-  return res.ok;
+export async function listPublishedEditions(env: TransitEnv) {
+  return new TransitStore(env).eligible();
 }
-
-export async function listAlerts(env: any): Promise<any[]> {
-  const creds = supabaseCreds(env);
-  if (!creds) return [];
-  const res = await restList(creds, "transit_alerts?select=*&order=created_at.desc&limit=50");
-  if (!res.ok) return [];
-  return res.rows;
+export async function getEdition(env: TransitEnv, year: number) {
+  return new TransitStore(env).edition(year);
 }
-
-export async function upsertAlert(
-  env: any,
-  alert: { kind: string; severity: string; year?: number | null; message: string; detail?: any },
-): Promise<void> {
-  const creds = supabaseCreds(env);
-  if (!creds) return;
-  await rest(creds, "transit_alerts", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify([
-      {
-        kind: alert.kind,
-        severity: alert.severity,
-        year: alert.year ?? null,
-        message: alert.message,
-        detail: alert.detail ?? {},
-      },
-    ]),
-  });
-}
-
-export async function upsertEdition(env: any, year: number): Promise<void> {
-  const creds = supabaseCreds(env);
-  if (!creds) throw new Error("supabase_credentials_missing");
-  const res = await rest(creds, "transit_editions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify([
-      {
-        year,
-        status: "draft",
-        generated_at: new Date().toISOString(),
-        engine_version: "sr01-project-engine",
-        generator_version: "gochar-generator-1.0.0",
-        lock_version: 1,
-      },
-    ]),
-  });
-  if (!res.ok) throw new Error(`edition_upsert_failed_${res.status}`);
-}
-
-export async function upsertEvents(env: any, year: number, events: any[]): Promise<void> {
-  const creds = supabaseCreds(env);
-  if (!creds) throw new Error("supabase_credentials_missing");
-  const rows = events.map((e: any) => ({
-    id: e.id,
+export async function resolveCurrentEdition(env: TransitEnv, now = new Date()) {
+  const targetYear = currentEditionYear(now);
+  const editions = await listPublishedEditions(env);
+  const year =
+    editions.find((e) => e.year === targetYear)?.year ??
+    editions.filter((e) => e.year < targetYear).at(-1)?.year ??
+    null;
+  return {
+    targetYear,
     year,
-    kind: e.kind,
-    planet: e.planet,
-    start_utc: e.startUtc ? e.startUtc.toISOString() : e.start_utc,
-    end_utc: e.endUtc ? e.endUtc.toISOString() : (e.end_utc ?? null),
-    public_payload: e.publicPayload ?? e.public_payload ?? {},
-  }));
-  if (rows.length === 0) return;
-  const res = await rest(creds, "transit_events", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify(rows),
-  });
-  if (!res.ok) throw new Error(`events_upsert_failed_${res.status}`);
+    isFallback: year !== null && year !== targetYear,
+    publishedYears: editions.map((e) => e.year),
+    editions: editions.map((e) => ({
+      year: e.year,
+      revision: e.published_revision,
+      updatedAt: e.published_at,
+      isArchive: e.year < targetYear,
+    })),
+  };
 }
+export async function getSnapshot(
+  env: TransitEnv,
+  year: number,
+  lang: Locale,
+  revision?: string | null,
+  sign?: string,
+) {
+  const store = new TransitStore(env);
+  if (!revision) return null;
+  const pair = await store.select<SnapshotRow>(
+    "transit_edition_snapshots?year=" +
+      eq(year) +
+      "&revision=" +
+      eq(revision) +
+      "&select=year,revision,lang,payload_hash,candidate_id,library_revision,schema_version,created_at",
+  );
+  if (
+    pair.length !== 2 ||
+    pair.some((s) => !s.payload_hash || !s.candidate_id || s.schema_version !== 2) ||
+    pair[0]?.candidate_id !== pair[1]?.candidate_id ||
+    !pair.some((s) => s.lang === "en") ||
+    !pair.some((s) => s.lang === "hi")
+  )
+    return null;
+  const snapshot = pair.find((s) => s.lang === lang);
+  if (!snapshot) return null;
+  const fields = [
+    "events",
+    "copy",
+    "edition_copy",
+    "planet_labels",
+    "sign_labels",
+    "meta",
+    "saturn",
+  ];
+  const select = fields.map((field) => field + ":payload->" + field);
+  if (sign) {
+    if (!/^[a-z]+$/.test(sign)) return null;
+    select.push("reading:payload->signs->" + sign);
+  }
+  const payload = (
+    await store.select<Row>(
+      "transit_edition_snapshots?year=" +
+        eq(year) +
+        "&revision=" +
+        eq(revision) +
+        "&lang=" +
+        eq(lang) +
+        "&select=" +
+        select.join(","),
+    )
+  )[0];
+  if (!payload || !Array.isArray(payload.events) || !payload.events.length) return null;
+  return { ...snapshot, payload };
+}
+export const listAlerts = (env: TransitEnv) =>
+  new TransitStore(env).select<Row>("transit_alerts?order=created_at.desc&limit=50");

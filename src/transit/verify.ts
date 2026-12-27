@@ -8,6 +8,9 @@ export interface LedgerRow {
   expected_start_utc?: string | Date;
   expected_end?: string | Date | null;
   expected_end_utc?: string | Date | null;
+  start_utc?: string | Date;
+  end_utc?: string | Date | null;
+  logical_event_id?: string;
   tolerance_seconds?: number;
   all_pass?: boolean;
   [key: string]: unknown;
@@ -76,7 +79,7 @@ export function verifyAgainstLedger(
     if (row.planet !== undefined && row.planet !== e.planet)
       reasons.push(`ledger_planet_mismatch:${e.id}`);
     const expectedStart = toMs(
-      row.expected_start_utc ?? row.expected_instant ?? row.expected_start,
+      row.start_utc ?? row.expected_start_utc ?? row.expected_instant ?? row.expected_start,
     );
     if (expectedStart === null) {
       reasons.push(`ledger_missing_expected_instant:${e.id}`);
@@ -86,7 +89,7 @@ export function verifyAgainstLedger(
     if (Math.abs(e.startUtc.getTime() - expectedStart) > tolerance * 1000) {
       reasons.push(`ledger_start_drift:${e.id}`);
     }
-    const expectedEnd = toMs(row.expected_end_utc ?? row.expected_end);
+    const expectedEnd = toMs(row.end_utc ?? row.expected_end_utc ?? row.expected_end);
     if (expectedEnd !== null || e.endUtc !== null) {
       if (expectedEnd === null && e.endUtc !== null)
         reasons.push(`ledger_missing_expected_end:${e.id}`);
