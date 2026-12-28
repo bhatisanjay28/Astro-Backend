@@ -252,7 +252,9 @@ export function selectCalendarEvents(
             ? hi
               ? "वर्ष की सीमा पर अवधि सीमित है।"
               : "Interval clipped to edition year."
-            : "",
+            : hi
+              ? "प्रकाशित वक्री और मार्गी बिंदुओं के बीच की अवधि। समय भारतीय मानक समय के अनुसार।"
+              : "Interval between the published retrograde and direct stations. Times follow Indian Standard Time.",
           url: pageUrl(
             year,
             locale,
