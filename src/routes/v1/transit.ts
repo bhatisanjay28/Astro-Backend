@@ -188,7 +188,7 @@ transitRoute.get("/transit/editions/:year", async (c) => {
     data: {
       ...pageCopy(result.shared, compact, "overview"),
       events: result.events.filter((e) => e.annual),
-      saturn: result.saturn,
+      saturn: compact ? undefined : result.saturn,
       initial_states: initialStates(result.initial),
     },
   });
@@ -284,7 +284,15 @@ transitRoute.get("/transit/editions/:year/moon-signs/:sign", async (c) => {
       ...pageCopy(result.shared, compact, "sign", sign, periods),
       sign,
       reading: compact && result.reading ? { ...result.reading, periods } : result.reading,
-      saturn: result.saturn,
+      saturn: compact
+        ? ((result.saturn ?? []) as Row[]).map((segment) => ({
+            ...segment,
+            signs: ((segment.signs ?? []) as Row[]).filter(
+              (item) =>
+                validSigns.has(sign) && HOROSCOPE_SIGNS[Number(item.moon_sign_index)] === sign,
+            ),
+          }))
+        : result.saturn,
       events: result.events.filter((e) => e.annual),
     },
   });
@@ -297,7 +305,12 @@ transitRoute.get("/transit/editions/:year/sade-sati", async (c) => {
   return c.json({
     data: {
       ...pageCopy(result.shared, compact, "sade-sati"),
-      saturn: result.saturn,
+      saturn: compact
+        ? ((result.saturn ?? []) as Row[]).map((segment) => ({
+            ...segment,
+            signs: ((segment.signs ?? []) as Row[]).map(({ meaning: _meaning, ...item }) => item),
+          }))
+        : result.saturn,
       events: result.events.filter((e) => e.planet === "saturn"),
     },
   });
