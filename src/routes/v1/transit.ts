@@ -278,12 +278,28 @@ transitRoute.get("/transit/editions/:year/moon-signs/:sign", async (c) => {
   const periods = readingPeriods(result.reading).filter((p) =>
     monthOverlap(p.start_utc, p.end_utc, result.shared.year, month),
   );
+  const compactReading = result.reading && {
+    ...result.reading,
+    periods,
+    monthly: ((result.reading.monthly ?? []) as Row[]).map((item) => ({
+      ...item,
+      areas:
+        Number(item.month) === month
+          ? item.areas
+          : ((item.areas ?? []) as Row[]).map(({ key, label, rating, rating_label }) => ({
+              key,
+              label,
+              rating,
+              rating_label,
+            })),
+    })),
+  };
   cache(c, result.cacheRevision, lang, (compact ? `sign-compact-${month}-` : "sign-") + sign);
   return c.json({
     data: {
       ...pageCopy(result.shared, compact, "sign", sign, periods),
       sign,
-      reading: compact && result.reading ? { ...result.reading, periods } : result.reading,
+      reading: compact ? compactReading : result.reading,
       saturn: compact
         ? ((result.saturn ?? []) as Row[]).map((segment) => ({
             ...segment,
