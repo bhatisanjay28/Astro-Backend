@@ -58,6 +58,7 @@ describe("Gochar scoped calendar", () => {
     const range = list.find((e) => e.kind === "retrograde")!;
     expect(range.startUtc).toBe(events[1]!.start_utc);
     expect(range.endUtc).toBe(events[2]!.start_utc);
+    expect(range.description).toContain("published retrograde and direct stations");
     expect(select("scope=all&types=all").map((e) => e.id)).toContain("MO1");
     expect(calendarCacheKey(params("scope=all&types=eclipses,major"))).toBe(
       calendarCacheKey(params("scope=all&types=major,eclipses")),
