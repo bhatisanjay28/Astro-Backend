@@ -1,11 +1,70 @@
 import type { Bindings } from "../env";
 import { fetchWithTimeout } from "../lib/supabase";
 import { requiredYears } from "./ensure";
-import { eq, type Row, TransitStore } from "./repository";
+import { eq, type Row, type TransitEditionRow, TransitStore } from "./repository";
 
 const workflow =
   "https://api.github.com/repos/bhatisanjay28/Astro-Backend/actions/workflows/gochar-ensure.yml";
 const hour = 3_600_000;
+async function ensureEditionAssets(
+  env: Bindings,
+  store: TransitStore,
+  editions: TransitEditionRow[],
+  now: Date,
+) {
+  if (!env.FRONTEND_DEPLOY_HOOK_URL || !editions.length) return;
+  try {
+    const response = await fetchWithTimeout(
+      "https://vyotish.com/downloads/gochar/manifest.json",
+      { headers: { "Cache-Control": "no-cache" } },
+      5_000,
+    );
+    if (!response.ok) return; // The first asset-enabled Pages release establishes the manifest.
+    const marker = (await response.json()) as {
+      version?: number;
+      complete?: boolean;
+      editions?: Array<{ year: number; revision: string }>;
+    };
+    if (marker.version !== 1 || !Array.isArray(marker.editions)) return;
+    if (
+      marker.complete &&
+      editions.every((edition) =>
+        marker.editions!.some(
+          (item) => item.year === edition.year && item.revision === edition.published_revision,
+        ),
+      )
+    )
+      return;
+    const recent = await store.select<Row>(
+      "audit_log?action=eq.transit.assets.request&select=created_at&order=created_at.desc&limit=1",
+    );
+    if (recent[0] && now.getTime() - Date.parse(String(recent[0].created_at)) < 6 * hour) return;
+    const result = await fetchWithTimeout(
+      env.FRONTEND_DEPLOY_HOOK_URL,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gochar_assets: true }),
+      },
+      5_000,
+    );
+    if (!result.ok) throw new Error("asset_build_dispatch_" + result.status);
+    await store.insert("audit_log", [
+      {
+        actor: null,
+        action: "transit.assets.request",
+        entity: "transit_editions",
+        details: { years: editions.map((edition) => edition.year) },
+      },
+    ]);
+    console.info("[gochar] edition asset rebuild requested");
+  } catch (error) {
+    console.warn(
+      "[gochar] asset freshness check failed",
+      error instanceof Error ? error.name : "failed",
+    );
+  }
+}
 export async function dispatchGochar(
   env: Bindings,
   requestKey?: string,
@@ -122,6 +181,7 @@ export async function runGocharWatchdog(env: Bindings, now = new Date()) {
         resolved_by: "gochar-watchdog",
       });
     console.info(`[gochar] watchdog healthy; required editions=${required.join(",")}`);
+    await ensureEditionAssets(env, store, eligible, now);
     return;
   }
   if (!open.length) {

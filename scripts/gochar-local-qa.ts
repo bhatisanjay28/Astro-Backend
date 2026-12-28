@@ -3,9 +3,9 @@
  * The REST adapter is a test-only subset of the queries used by Gochar. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ensureCurrentAndNext } from "../src/transit/ensure";
 import app from "../src/app";
 import { runGocharWatchdog } from "../src/transit/alerts";
+import { ensureCurrentAndNext } from "../src/transit/ensure";
 import { TransitStore } from "../src/transit/repository";
 
 const modulePath = process.env.GOCHAR_PGLITE_MODULE;
@@ -80,7 +80,9 @@ function projection(raw: string | null) {
           path!
             .split("->")
             .slice(1)
-            .map((k) => "->'" + identifier(k).slice(1, -1) + "'")
+            .map((k) =>
+              /^\d+$/.test(k) ? "->" + Number(k) : "->'" + identifier(k).slice(1, -1) + "'",
+            )
             .join("") +
           " as " +
           identifier(alias!)
@@ -305,8 +307,46 @@ for (const year of [2027, 2028])
       if (!suffix.endsWith(".ics")) {
         const payload = await response.json();
         assert.ok(payload.data);
+        if (!suffix) assert.equal(Object.keys(payload.data.initial_states).length, 9);
+        if (suffix.startsWith("/planets/")) {
+          assert.ok(payload.data.initial_state);
+          assert.equal(payload.data.sign_effects.length, 12);
+          assert.ok(
+            payload.data.sign_effects.every((item: { periods: unknown[] }) => item.periods.length),
+          );
+        }
       }
       checked++;
+    }
+  }
+for (const year of [2027, 2028])
+  for (const lang of ["en", "hi"]) {
+    for (const scope of [
+      "scope=all&types=major",
+      "scope=planet&planet=jupiter&types=all",
+      "scope=sign&sign=aries&types=all",
+      "scope=sade-sati&types=all",
+      "scope=eclipses&types=all",
+    ]) {
+      const path = "/api/v1/transit/editions/" + year + "/calendar.ics?lang=" + lang + "&" + scope;
+      const countResponse = await call(path + "&format=count");
+      assert.equal(countResponse.status, 200);
+      const data = (await countResponse.json()).data;
+      const summaryResponse = await call(path + "&format=summary");
+      assert.equal(summaryResponse.status, 200);
+      const summary = (await summaryResponse.json()).data;
+      const icsResponse = await call(path);
+      assert.equal(icsResponse.status, 200);
+      assert.ok(icsResponse.headers.get("content-type")?.startsWith("text/calendar"));
+      assert.ok(icsResponse.headers.get("content-disposition")?.includes(data.filename));
+      assert.notEqual(icsResponse.headers.get("etag"), countResponse.headers.get("etag"));
+      const ics = await icsResponse.text();
+      const uids = [...ics.matchAll(/^UID:(.+)\r$/gm)].map((match) => match[1]);
+      assert.equal(new Set(uids).size, data.total);
+      assert.equal(summary.events.length, data.total);
+      assert.equal(summary.revision, data.revision);
+      assert.equal(uids.length, data.total);
+      checked += 3;
     }
   }
 assert.equal((await call("/api/v1/transit/editions/2030")).status, 404);

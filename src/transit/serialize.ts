@@ -1,13 +1,16 @@
 import { planetLabel } from "./compose";
 import type { Locale } from "./repository";
 
-interface CalendarEvent {
+export interface CalendarEvent {
   id: string;
   kind: string;
   planet: string;
   startUtc: string;
   endUtc?: string | null;
   label?: string;
+  description?: string;
+  url?: string;
+  allDay?: boolean;
 }
 const compact = (value: string) =>
   new Date(value)
@@ -39,23 +42,37 @@ export function buildIcs(
   events: CalendarEvent[],
   lang: Locale = "en",
   createdAt = new Date(Date.UTC(year, 0, 1)).toISOString(),
+  calendarName?: string,
 ) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Vyotish//Gochar//" + lang.toUpperCase(),
     "CALSCALE:GREGORIAN",
-    "X-WR-CALNAME:" + escape(lang === "hi" ? "ग्रह गोचर " + year : "Planetary Transit " + year),
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:" +
+      escape(calendarName ?? (lang === "hi" ? "ग्रह गोचर " + year : "Planetary Transit " + year)),
+    "X-WR-TIMEZONE:Asia/Kolkata",
   ];
   for (const event of events) {
     lines.push(
       "BEGIN:VEVENT",
       "UID:" + escape(event.id) + "@vyotish",
       "DTSTAMP:" + compact(createdAt),
-      "DTSTART:" + compact(event.startUtc),
+      event.allDay
+        ? "DTSTART;VALUE=DATE:" + event.startUtc.slice(0, 10).replaceAll("-", "")
+        : "DTSTART:" + compact(event.startUtc),
     );
-    if (event.endUtc) lines.push("DTEND:" + compact(event.endUtc));
-    lines.push("SUMMARY:" + escape(event.label ?? planetLabel(event.planet, lang)), "END:VEVENT");
+    if (event.endUtc)
+      lines.push(
+        event.allDay
+          ? "DTEND;VALUE=DATE:" + event.endUtc.slice(0, 10).replaceAll("-", "")
+          : "DTEND:" + compact(event.endUtc),
+      );
+    lines.push("SUMMARY:" + escape(event.label ?? planetLabel(event.planet, lang)));
+    if (event.description) lines.push("DESCRIPTION:" + escape(event.description));
+    if (event.url) lines.push("URL:" + event.url);
+    lines.push("TRANSP:TRANSPARENT", "END:VEVENT");
   }
   return [...lines, "END:VCALENDAR"].map(fold).join("\r\n") + "\r\n";
 }
