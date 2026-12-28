@@ -137,13 +137,56 @@ function cache(
   c.header("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=60");
   c.header("ETag", '"' + revision + "-" + lang + "-" + section + '"');
 }
+type PageScope = "overview" | "planet" | "sign" | "sade-sati" | "eclipses";
+function pageCopy(
+  shared: Awaited<ReturnType<typeof load>>["shared"],
+  compact: boolean,
+  scope: PageScope,
+  slug?: string,
+  periods?: ReadingPeriod[],
+) {
+  if (!compact) return shared;
+  const houses = new Set(
+    periods?.flatMap((period) =>
+      period.positions.map(([planet, house]) => `lib.planet_house.${planet}.${house}`),
+    ) ?? [],
+  );
+  const copy = Object.fromEntries(
+    Object.entries(shared.copy as Record<string, string>).filter(
+      ([key]) =>
+        key.startsWith("ui.gochar.") ||
+        key.startsWith("lib.faq.") ||
+        key === "lib.template.year_hero" ||
+        key === "lib.practical.moon_sign" ||
+        (scope === "planet" &&
+          (key === "lib.practical." + slug ||
+            key.startsWith("lib.planet_sign." + slug + ".") ||
+            key.startsWith("lib.planet_house." + slug + "."))) ||
+        (scope === "sign" && houses.has(key)) ||
+        (scope === "sade-sati" && key.startsWith("lib.saturn_phase.")) ||
+        (scope === "eclipses" && key.startsWith("lib.eclipse.")),
+    ),
+  );
+  return { ...shared, copy };
+}
+function pageMonth(value: string | undefined) {
+  return value === undefined ? 0 : integer(value, 0, 0, 12);
+}
+function monthOverlap(start: string, end: string, year: number, month: number) {
+  if (!month) return true;
+  return (
+    Date.parse(start) < Date.UTC(year, month, 1) - 19_800_000 &&
+    Date.parse(end) > Date.UTC(year, month - 1, 1) - 19_800_000
+  );
+}
 transitRoute.get("/transit/editions/:year", async (c) => {
   const lang = language(c.req.query("lang"));
   const result = await load(c.env, c.req.param("year"), lang, undefined, "initial");
-  cache(c, result.cacheRevision, lang, "overview-v2");
+  const compact = c.req.query("view") === "compact";
+  cache(c, result.cacheRevision, lang, compact ? "overview-compact" : "overview-v2");
   return c.json({
     data: {
-      ...result.shared,
+      ...pageCopy(result.shared, compact, "overview"),
       events: result.events.filter((e) => e.annual),
       saturn: result.saturn,
       initial_states: initialStates(result.initial),
@@ -200,15 +243,28 @@ transitRoute.get("/transit/editions/:year/planets/:planet", async (c) => {
   const lang = language(c.req.query("lang")),
     result = await load(c.env, c.req.param("year"), lang, undefined, "periods");
   const states = initialStates(result.ariesPeriods[0]);
-  cache(c, result.cacheRevision, lang, "planet-v2-" + planet);
+  const compact = c.req.query("view") === "compact";
+  const month = compact ? pageMonth(c.req.query("page_month")) : 0;
+  const effects = planetEffects(planet, result.ariesPeriods);
+  if (month)
+    for (const effect of effects)
+      effect.periods = effect.periods.filter((p) =>
+        monthOverlap(p.start_utc, p.end_utc, result.shared.year, month),
+      );
+  cache(
+    c,
+    result.cacheRevision,
+    lang,
+    (compact ? `planet-compact-${month}-` : "planet-v2-") + planet,
+  );
   return c.json({
     data: {
-      ...result.shared,
+      ...pageCopy(result.shared, compact, "planet", planet),
       planet,
       events: result.events.filter((e) => e.planet === planet),
       initial_state: states[planet],
       initial_states: states,
-      sign_effects: planetEffects(planet, result.ariesPeriods),
+      sign_effects: effects,
     },
   });
 });
@@ -217,12 +273,17 @@ transitRoute.get("/transit/editions/:year/moon-signs/:sign", async (c) => {
   if (!validSigns.has(sign)) throw new TransitDataError("invalid_sign", 400);
   const lang = language(c.req.query("lang")),
     result = await load(c.env, c.req.param("year"), lang, sign);
-  cache(c, result.cacheRevision, lang, "sign-" + sign);
+  const compact = c.req.query("view") === "compact";
+  const month = compact ? pageMonth(c.req.query("page_month")) : 0;
+  const periods = readingPeriods(result.reading).filter((p) =>
+    monthOverlap(p.start_utc, p.end_utc, result.shared.year, month),
+  );
+  cache(c, result.cacheRevision, lang, (compact ? `sign-compact-${month}-` : "sign-") + sign);
   return c.json({
     data: {
-      ...result.shared,
+      ...pageCopy(result.shared, compact, "sign", sign, periods),
       sign,
-      reading: result.reading,
+      reading: compact && result.reading ? { ...result.reading, periods } : result.reading,
       saturn: result.saturn,
       events: result.events.filter((e) => e.annual),
     },
@@ -231,10 +292,11 @@ transitRoute.get("/transit/editions/:year/moon-signs/:sign", async (c) => {
 transitRoute.get("/transit/editions/:year/sade-sati", async (c) => {
   const lang = language(c.req.query("lang")),
     result = await load(c.env, c.req.param("year"), lang);
-  cache(c, result.cacheRevision, lang, "sade-sati");
+  const compact = c.req.query("view") === "compact";
+  cache(c, result.cacheRevision, lang, compact ? "sade-sati-compact" : "sade-sati");
   return c.json({
     data: {
-      ...result.shared,
+      ...pageCopy(result.shared, compact, "sade-sati"),
       saturn: result.saturn,
       events: result.events.filter((e) => e.planet === "saturn"),
     },
@@ -243,9 +305,13 @@ transitRoute.get("/transit/editions/:year/sade-sati", async (c) => {
 transitRoute.get("/transit/editions/:year/eclipses", async (c) => {
   const lang = language(c.req.query("lang")),
     result = await load(c.env, c.req.param("year"), lang);
-  cache(c, result.cacheRevision, lang, "eclipses");
+  const compact = c.req.query("view") === "compact";
+  cache(c, result.cacheRevision, lang, compact ? "eclipses-compact" : "eclipses");
   return c.json({
-    data: { ...result.shared, events: result.events.filter((e) => e.kind === "eclipse") },
+    data: {
+      ...pageCopy(result.shared, compact, "eclipses"),
+      events: result.events.filter((e) => e.kind === "eclipse"),
+    },
   });
 });
 transitRoute.get("/transit/editions/:year/calendar.ics", async (c) => {
