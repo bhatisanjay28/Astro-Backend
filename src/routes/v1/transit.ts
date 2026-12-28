@@ -1,7 +1,21 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../env";
 import { HOROSCOPE_SIGNS } from "../../horoscope/rules";
+import {
+  calendarCacheKey,
+  calendarFilename,
+  calendarSelection,
+  type PublicEvent,
+  selectCalendarEvents,
+} from "../../transit/calendar";
+import { formatIstIso, localizedDate, planetLabel } from "../../transit/compose";
 import { TRANSIT_PLANETS } from "../../transit/constants";
+import {
+  initialStates,
+  planetEffects,
+  type ReadingPeriod,
+  readingPeriods,
+} from "../../transit/projections";
 import {
   getSnapshot,
   type Locale,
@@ -71,22 +85,19 @@ transitRoute.get("/transit/editions", async (c) => {
   return c.json({ data });
 });
 
-type PublicEvent = Row & {
-  id: string;
-  kind: string;
-  planet: string;
-  annual: boolean;
-  start_utc: string;
-  end_utc: string | null;
-  label: string;
-};
-async function load(env: AppEnv["Bindings"], raw: string, lang: Locale, sign?: string) {
+async function load(
+  env: AppEnv["Bindings"],
+  raw: string,
+  lang: Locale,
+  sign?: string,
+  projection?: "initial" | "periods",
+) {
   if (raw !== "current" && !/^\d{4}$/.test(raw)) throw new TransitDataError("invalid_year", 400);
   const resolution = await resolveCurrentEdition(env),
     year = raw === "current" ? resolution.year : Number(raw);
   const edition = resolution.editions.find((e) => e.year === year);
   if (!edition || !year || !edition.revision) throw new TransitDataError("edition_not_found", 404);
-  const snap = await getSnapshot(env, year, lang, edition.revision, sign);
+  const snap = await getSnapshot(env, year, lang, edition.revision, sign, projection);
   if (!snap) throw new TransitDataError("snapshot_unavailable", 503);
   const payload = snap.payload;
   const shared = {
@@ -109,6 +120,8 @@ async function load(env: AppEnv["Bindings"], raw: string, lang: Locale, sign?: s
     shared,
     events: payload.events as PublicEvent[],
     reading: payload.reading as Row | undefined,
+    initial: payload.initial_period as ReadingPeriod | undefined,
+    ariesPeriods: (payload.aries_periods ?? []) as ReadingPeriod[],
     saturn: payload.saturn,
     snap,
     cacheRevision:
@@ -126,13 +139,14 @@ function cache(
 }
 transitRoute.get("/transit/editions/:year", async (c) => {
   const lang = language(c.req.query("lang"));
-  const result = await load(c.env, c.req.param("year"), lang);
-  cache(c, result.cacheRevision, lang, "overview");
+  const result = await load(c.env, c.req.param("year"), lang, undefined, "initial");
+  cache(c, result.cacheRevision, lang, "overview-v2");
   return c.json({
     data: {
       ...result.shared,
       events: result.events.filter((e) => e.annual),
       saturn: result.saturn,
+      initial_states: initialStates(result.initial),
     },
   });
 });
@@ -184,10 +198,18 @@ transitRoute.get("/transit/editions/:year/planets/:planet", async (c) => {
   const planet = c.req.param("planet");
   if (!validPlanets.has(planet)) throw new TransitDataError("invalid_planet", 400);
   const lang = language(c.req.query("lang")),
-    result = await load(c.env, c.req.param("year"), lang);
-  cache(c, result.cacheRevision, lang, "planet-" + planet);
+    result = await load(c.env, c.req.param("year"), lang, undefined, "periods");
+  const states = initialStates(result.ariesPeriods[0]);
+  cache(c, result.cacheRevision, lang, "planet-v2-" + planet);
   return c.json({
-    data: { ...result.shared, planet, events: result.events.filter((e) => e.planet === planet) },
+    data: {
+      ...result.shared,
+      planet,
+      events: result.events.filter((e) => e.planet === planet),
+      initial_state: states[planet],
+      initial_states: states,
+      sign_effects: planetEffects(planet, result.ariesPeriods),
+    },
   });
 });
 transitRoute.get("/transit/editions/:year/moon-signs/:sign", async (c) => {
@@ -228,25 +250,95 @@ transitRoute.get("/transit/editions/:year/eclipses", async (c) => {
 });
 transitRoute.get("/transit/editions/:year/calendar.ics", async (c) => {
   const lang = language(c.req.query("lang")),
-    result = await load(c.env, c.req.param("year"), lang);
-  const moon = c.req.query("planet") === "moon";
-  const events = result.events.filter((e) => (moon ? e.planet === "moon" : e.annual));
-  cache(c, result.cacheRevision, lang, moon ? "calendar-moon" : "calendar");
-  c.header("Content-Type", "text/calendar; charset=utf-8");
-  c.header("Content-Disposition", 'attachment; filename="gochar-' + result.shared.year + '.ics"');
-  return c.body(
-    buildIcs(
-      result.shared.year,
-      events.map((e) => ({
-        id: e.id,
-        kind: e.kind,
-        planet: e.planet,
-        startUtc: e.start_utc,
-        endUtc: e.end_utc,
-        label: e.label,
-      })),
-      lang,
-      result.snap.created_at,
-    ),
+    selection = calendarSelection(new URL(c.req.url).searchParams);
+  const format = c.req.query("format") ?? "ics";
+  if (!["ics", "count", "summary"].includes(format))
+    throw new TransitDataError("invalid_calendar_format", 400);
+  const result = await load(
+    c.env,
+    c.req.param("year"),
+    lang,
+    selection.sign,
+    selection.sign ? undefined : "initial",
   );
+  const periods = readingPeriods(result.reading);
+  const initial = selection.sign
+    ? initialStates(periods[0], selection.sign)
+    : initialStates(result.initial);
+  const events = selectCalendarEvents(
+    result.shared.year,
+    lang,
+    selection,
+    result.events,
+    periods,
+    (result.saturn ?? []) as Row[],
+    initial,
+    result.shared.copy as Record<string, string>,
+  );
+  const filename = calendarFilename(result.shared.year, lang, selection);
+  cache(c, result.cacheRevision, lang, "calendar-" + format + "-" + calendarCacheKey(selection));
+  const details = {
+    year: result.shared.year,
+    revision: result.shared.revision,
+    lang,
+    scope: selection.scope,
+    planet: selection.planet,
+    sign: selection.sign,
+    types: selection.types,
+    total: events.length,
+    filename,
+  };
+  if (format === "count") return c.json({ data: details });
+  if (format === "summary") {
+    const originals = new Map(result.events.map((event) => [event.id, event]));
+    return c.json({
+      data: {
+        ...details,
+        events: events.map((event) => {
+          const original = originals.get(event.id);
+          return (
+            original ?? {
+              id: event.id,
+              kind: event.kind,
+              planet: event.planet,
+              annual: true,
+              start_utc: event.startUtc,
+              end_utc: event.endUtc ?? null,
+              start_ist: formatIstIso(event.startUtc),
+              end_ist: event.endUtc ? formatIstIso(event.endUtc) : null,
+              date_label: localizedDate(event.startUtc, lang),
+              end_label: event.endUtc ? localizedDate(event.endUtc, lang) : null,
+              label: event.label,
+              detail: event.description ?? "",
+              planet_label: planetLabel(event.planet, lang),
+              facts: {},
+            }
+          );
+        }),
+      },
+    });
+  }
+  c.header("Content-Type", "text/calendar; charset=utf-8");
+  c.header("Content-Disposition", 'attachment; filename="' + filename + '"');
+  const scopeLabel = selection.planet
+    ? planetLabel(selection.planet, lang)
+    : selection.sign
+      ? (result.shared.sign_labels as Record<string, string>)[selection.sign]
+      : selection.scope === "sade-sati"
+        ? lang === "hi"
+          ? "साढ़े साती और ढैया"
+          : "Sade Sati and Dhaiya"
+        : selection.scope === "eclipses"
+          ? lang === "hi"
+            ? "ग्रहण"
+            : "Eclipses"
+          : "";
+  const calendarName = [
+    lang === "hi" ? "ग्रह गोचर" : "Planetary Transit",
+    result.shared.year,
+    scopeLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return c.body(buildIcs(result.shared.year, events, lang, result.snap.created_at, calendarName));
 });

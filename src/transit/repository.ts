@@ -267,6 +267,7 @@ export async function getSnapshot(
   lang: Locale,
   revision?: string | null,
   sign?: string,
+  projection?: "initial" | "periods",
 ) {
   const store = new TransitStore(env);
   if (!revision) return null;
@@ -301,6 +302,8 @@ export async function getSnapshot(
     if (!/^[a-z]+$/.test(sign)) return null;
     select.push("reading:payload->signs->" + sign);
   }
+  if (projection === "initial") select.push("initial_period:payload->signs->aries->periods->0");
+  if (projection === "periods") select.push("aries_periods:payload->signs->aries->periods");
   const payload = (
     await store.select<Row>(
       "transit_edition_snapshots?year=" +
